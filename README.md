@@ -10,7 +10,7 @@ Freelancers and small businesses finish the work, then wait weeks to be paid. Ch
 ## How it works
 
 1. **Add the invoice** — client, email, amount, due date.
-2. **The agent chases** — a gentle heads-up before the due date, a note on the day, then a polite follow-up, a firm reminder, and a final notice. Each step is visible on the ledger's reminder rail.
+2. **The agent chases automatically** — a gentle heads-up three days before the due date, a note on the day, then a polite follow-up (+3), a firm reminder (+7), and a final notice (+14). A scheduler on the Sprite checks every minute and sends each stage when it falls due; no click and no open page needed. Stages already passed when an invoice is added are skipped, not sent late out of order — add an invoice on its due date and it starts at "Due today". Each step is visible on the ledger's reminder rail, and invoices collapse/expand individually.
 3. **Paid means stop** — mark the invoice paid and the agent stops writing immediately. Replies can be classified as paid, promise, dispute, or question.
 
 ## Built on Fly Sprites
@@ -25,8 +25,13 @@ Inbox discovery handles inbox-scoped keys: it tries listing inboxes, falls back 
 
 | Endpoint | Purpose |
 | --- | --- |
-| `GET /api/health` | Service and connector status |
-| `POST /api/send` | Send the next reminder for an invoice |
+| `GET /api/health` | Service, connector and scheduler status |
+| `GET /api/invoices` | Backend ledger (source of truth) |
+| `POST /api/invoices` | Add an invoice; due stage sends immediately |
+| `POST /api/invoices/sync` | Merge browser invoices into the backend ledger |
+| `POST /api/invoices/:id/send` | Manual: send next reminder now |
+| `POST /api/invoices/:id/paid` | Mark paid; agent stops |
+| `POST /api/send` | Send a raw email via the connector |
 | `POST /api/classify` | Classify a client reply |
 | `POST /api/next` | Preview the next reminder step and email |
 
@@ -34,11 +39,11 @@ Inbox discovery handles inbox-scoped keys: it tries listing inboxes, falls back 
 
 ```bash
 npm start   # port 8080, override with PORT
-npm test    # 8 tests
+npm test    # 21 tests
 ```
 
 For a live send outside a Sprite, set `AGENTMAIL_API_KEY` and, optionally, `AGENTMAIL_INBOX_ID`.
 
 ## Honest limits
 
-Reply classification is rule-based. Payment confirmation is manual: you tap **Mark paid — stop**. Demo invoices persist in the browser's local storage. The natural next steps are a scheduled chase loop on the Sprite, AgentMail reply polling, and a payment webhook that stops the chase automatically.
+Reply classification is rule-based. Payment confirmation is manual: you tap **Mark paid — stop**. Invoices persist in a JSON file on the Sprite's disk (`data/invoices.json`, atomic writes) and sync from the browser, so the scheduler owns them even when the page is closed. If the Sprite sleeps or restarts, the scheduler catches up on wake/boot rather than at the exact minute. There is no login yet: anyone with the link can see the ledger and add invoices, so treat it as a demo, not a private account. Next steps: AgentMail reply polling and a payment webhook that stops the chase automatically.

@@ -44,23 +44,32 @@ async function inboxId(base, headers) {
   if (inbox) inboxCache[base] = inbox;
   return inbox;
 }
-module.exports = async (req, res) => {
-  if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
-  const { to, subject, body } = req.body || {};
-  if (!to || !subject) return res.status(400).json({ error: 'to+subject required' });
+// Programmatic send used by the scheduler and manual-send endpoint.
+// ok=true only when AgentMail accepted the message; simulated mode (no
+// connector/key) is ok=false so stages are never falsely marked sent.
+async function sendEmail({ to, subject, body }) {
   const gateway = await discoverGateway();
   const key = process.env.AGENTMAIL_API_KEY;
-  if (!gateway && !key) return res.json({ mode: 'simulated', to, subject, note: 'AgentMail connector not connected yet; connect it in Fly dashboard (Connectors > AgentMail, grant invoice-chaser) for live send' });
+  if (!gateway && !key) return { ok: false, mode: 'simulated', to, subject, error: 'AgentMail connector not connected' };
   const base = gateway || 'https://api.agentmail.to';
   const headers = { 'Content-Type': 'application/json', ...(gateway ? {} : { Authorization: `Bearer ${key}` }) };
   try {
     const inbox = await inboxId(base, headers);
-    if (!inbox) return res.status(502).json({ mode: 'live', error: 'no AgentMail inbox available' });
+    if (!inbox) return { ok: false, mode: 'live', error: 'no AgentMail inbox available' };
     const r = await fetch(`${base}/v0/inboxes/${encodeURIComponent(inbox)}/messages/send`, { method: 'POST', headers, body: JSON.stringify({ to: [to], subject, text: body }) });
     const text = await r.text().catch(() => '');
-    res.status(r.ok ? 200 : 502).json({ mode: gateway ? 'live-connector' : 'live', from: inbox, status: r.status, body: text.slice(0, 500) });
-  } catch (e) { res.status(502).json({ mode: 'live', error: String(e.message || e) }); }
+    return { ok: r.ok, mode: gateway ? 'live-connector' : 'live', from: inbox, status: r.status, body: text.slice(0, 500), ...(r.ok ? {} : { error: 'AgentMail HTTP ' + r.status }) };
+  } catch (e) { return { ok: false, mode: 'live', error: String(e.message || e) }; }
+}
+module.exports = async (req, res) => {
+  if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
+  const { to, subject, body } = req.body || {};
+  if (!to || !subject) return res.status(400).json({ error: 'to+subject required' });
+  const r = await sendEmail({ to, subject, body });
+  if (r.mode === 'simulated') return res.json({ ...r, note: 'AgentMail connector not connected yet; connect it in Fly dashboard (Connectors > AgentMail, grant invoice-chaser) for live send' });
+  res.status(r.ok ? 200 : 502).json(r);
 };
+module.exports.sendEmail = sendEmail;
 module.exports.discoverGateway = discoverGateway;
 module.exports.inboxId = inboxId;
 module.exports._clearInboxCache = () => { inboxCache = {}; };

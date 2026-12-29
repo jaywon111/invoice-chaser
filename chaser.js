@@ -1,8 +1,113 @@
-const STEPS=[{day:-3,tone:'Gentle heads-up'},{day:0,tone:'Due today'},{day:3,tone:'Polite follow-up'},{day:7,tone:'Firm reminder'},{day:14,tone:'Final notice'}];
-function daysOverdue(inv,now=new Date()){return Math.floor((new Date(now)-new Date(inv.dueDate))/864e5)}
-function nextStep(inv,now=new Date()){if(inv.status==='paid')return null;const d=daysOverdue(inv,now);return STEPS.find(s=>d>=s.day&&!(inv.sentSteps||[]).includes(s.day))||null}
-function emailFor(inv,step){const amt=`${inv.currency} ${Number(inv.amount).toLocaleString()}`;const pay=inv.paymentLink?`\nPay here: ${inv.paymentLink}`:'';const bodies={ '-3':`Hi ${inv.client},\n\nQuick heads-up invoice ${inv.number} for ${amt} is due ${inv.dueDate}.${pay}\n\nThanks,\n${inv.from||'Accounts'}`,'0':`Hi ${inv.client},\n\nInvoice ${inv.number} for ${amt} is due today.${pay}\n\nPlease confirm payment date.\n\nThanks,\n${inv.from||'Accounts'}`,'3':`Hi ${inv.client},\n\nFollowing up invoice ${inv.number} (${amt}), now overdue.${pay}\n\nWhen will payment land?\n\n${inv.from||'Accounts'}`,'7':`Hi ${inv.client},\n\nInvoice ${inv.number} (${amt}) is a week overdue. Please pay or reply with a firm date today.${pay}\n\n${inv.from||'Accounts'}`,'14':`Hi ${inv.client},\n\nFinal notice: invoice ${inv.number} (${amt}) remains unpaid. Please pay now or dispute in writing so we can resolve it.${pay}\n\n${inv.from||'Accounts'}`};return{subject:`${step.tone}: invoice ${inv.number} (${amt})`,body:bodies[String(step.day)],to:inv.email}}
-function classifyReply(text=''){const t=text.toLowerCase();if(/paid|payment sent|transferred|receipt/.test(t))return'paid-claim';if(/dispute|wrong|incorrect|not agree|chargeback/.test(t))return'dispute';if(/tomorrow|next week|friday|monday|will pay|promise|by \w+/.test(t))return'promise';if(/\?|how|where|link/.test(t))return'question';return'other'}
-function applyReply(inv,text){const kind=classifyReply(text);inv.replies=[...(inv.replies||[]),{text,kind,at:new Date().toISOString()}];if(kind==='paid-claim')inv.status='paid-claim';if(kind==='dispute')inv.status='disputed';return inv}
-function markPaid(inv){inv.status='paid';inv.paidAt=new Date().toISOString();return inv}
-if(typeof module!=='undefined')module.exports={STEPS,daysOverdue,nextStep,emailFor,classifyReply,applyReply,markPaid};
+// Shared chase logic (browser + server). Keep lib/, public/ and root copies identical.
+//
+// Stage rule: the CURRENT stage is the latest stage whose day has arrived
+// relative to the due date. Earlier stages that were never sent are skipped
+// (superseded), never sent late out of order. So an invoice added on its due
+// date is at "Due today", not stuck on the missed "Gentle heads-up".
+const STEPS = [
+  { day: -3, tone: 'Gentle heads-up' },
+  { day: 0, tone: 'Due today' },
+  { day: 3, tone: 'Polite follow-up' },
+  { day: 7, tone: 'Firm reminder' },
+  { day: 14, tone: 'Final notice' },
+];
+
+// Calendar-day difference between the due date and "today" in the invoice's
+// timezone (browser sends its IANA zone; server falls back to its own date).
+function todayParts(now, timeZone) {
+  try {
+    const p = new Intl.DateTimeFormat('en-CA', {
+      timeZone: timeZone || undefined, year: 'numeric', month: '2-digit', day: '2-digit',
+    }).formatToParts(now);
+    const g = t => Number(p.find(x => x.type === t).value);
+    return [g('year'), g('month'), g('day')];
+  } catch {
+    return [now.getFullYear(), now.getMonth() + 1, now.getDate()];
+  }
+}
+function daysOverdue(inv, now = new Date()) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(inv.dueDate || ''));
+  if (!m) return 0;
+  const due = Date.UTC(+m[1], +m[2] - 1, +m[3]);
+  const [y, mo, d] = todayParts(new Date(now), inv.timeZone);
+  return Math.round((Date.UTC(y, mo - 1, d) - due) / 864e5);
+}
+const sentOf = inv => (inv.sentSteps || []).filter(d => STEPS.some(s => s.day === d));
+// Latest stage whose day has arrived (null before the gentle heads-up window).
+function currentStep(inv, now = new Date()) {
+  const d = daysOverdue(inv, now);
+  return [...STEPS].reverse().find(s => d >= s.day) || null;
+}
+// First stage still in the future.
+function upcomingStep(inv, now = new Date()) {
+  const d = daysOverdue(inv, now);
+  return STEPS.find(s => d < s.day) || null;
+}
+// Stage the scheduler should send right now: current stage, if not sent yet.
+function dueStep(inv, now = new Date()) {
+  if (inv.status === 'paid') return null;
+  const cur = currentStep(inv, now);
+  return cur && !sentOf(inv).includes(cur.day) ? cur : null;
+}
+// Next stage that will be sent: the due one now, else the next upcoming unsent.
+function nextStep(inv, now = new Date()) {
+  if (inv.status === 'paid') return null;
+  const due = dueStep(inv, now);
+  if (due) return due;
+  const d = daysOverdue(inv, now);
+  return STEPS.find(s => s.day > d && !sentOf(inv).includes(s.day)) || null;
+}
+// Stages already passed without being sent (superseded by the current stage).
+function skippedSteps(inv, now = new Date()) {
+  const cur = currentStep(inv, now);
+  if (!cur) return [];
+  return STEPS.filter(s => s.day < cur.day && !sentOf(inv).includes(s.day)).map(s => s.day);
+}
+function stageDate(inv, step) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(inv.dueDate || ''));
+  if (!m) return null;
+  const t = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]) + step.day * 864e5);
+  return t.toISOString().slice(0, 10);
+}
+const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+// One honest line describing exactly where the chase stands.
+function deriveLog(inv, now = new Date()) {
+  if (inv.status === 'paid') return 'Settled. The agent has stopped writing to this client.';
+  const sent = sentOf(inv), due = dueStep(inv, now), next = nextStep(inv, now);
+  const sentTxt = sent.length ? plural(sent.length, 'reminder') + ' sent. ' : 'No reminders sent yet. ';
+  if (due) return sentTxt + 'Due now: the ' + due.tone.toLowerCase() + ' — the agent sends it automatically.';
+  if (next) return sentTxt + 'Next: the ' + next.tone.toLowerCase() + ' on ' + stageDate(inv, next) + ', sent automatically.';
+  return sentTxt + 'All reminders sent. Mark paid to close it out.';
+}
+function emailFor(inv, step) {
+  const amt = `${inv.currency || 'USD'} ${Number(inv.amount).toLocaleString()}`;
+  const pay = inv.paymentLink ? `\nPay here: ${inv.paymentLink}` : '';
+  const bodies = {
+    '-3': `Hi ${inv.client},\n\nQuick heads-up invoice ${inv.number} for ${amt} is due ${inv.dueDate}.${pay}\n\nThanks,\n${inv.from || 'Accounts'}`,
+    '0': `Hi ${inv.client},\n\nInvoice ${inv.number} for ${amt} is due today.${pay}\n\nPlease confirm payment date.\n\nThanks,\n${inv.from || 'Accounts'}`,
+    '3': `Hi ${inv.client},\n\nFollowing up invoice ${inv.number} (${amt}), now overdue.${pay}\n\nWhen will payment land?\n\n${inv.from || 'Accounts'}`,
+    '7': `Hi ${inv.client},\n\nInvoice ${inv.number} (${amt}) is a week overdue. Please pay or reply with a firm date today.${pay}\n\n${inv.from || 'Accounts'}`,
+    '14': `Hi ${inv.client},\n\nFinal notice: invoice ${inv.number} (${amt}) remains unpaid. Please pay now or dispute in writing so we can resolve it.${pay}\n\n${inv.from || 'Accounts'}`,
+  };
+  return { subject: `${step.tone}: invoice ${inv.number} (${amt})`, body: bodies[String(step.day)], to: inv.email };
+}
+function classifyReply(text = '') {
+  const t = text.toLowerCase();
+  if (/paid|payment sent|transferred|receipt/.test(t)) return 'paid-claim';
+  if (/dispute|wrong|incorrect|not agree|chargeback/.test(t)) return 'dispute';
+  if (/tomorrow|next week|friday|monday|will pay|promise|by \w+/.test(t)) return 'promise';
+  if (/\?|how|where|link/.test(t)) return 'question';
+  return 'other';
+}
+function applyReply(inv, text) {
+  const kind = classifyReply(text);
+  inv.replies = [...(inv.replies || []), { text, kind, at: new Date().toISOString() }];
+  if (kind === 'paid-claim') inv.status = 'paid-claim';
+  if (kind === 'dispute') inv.status = 'disputed';
+  return inv;
+}
+function markPaid(inv) { inv.status = 'paid'; inv.paidAt = new Date().toISOString(); return inv; }
+if (typeof module !== 'undefined') module.exports = {
+  STEPS, daysOverdue, currentStep, upcomingStep, dueStep, nextStep,
+  skippedSteps, stageDate, deriveLog, emailFor, classifyReply, applyReply, markPaid,
+};

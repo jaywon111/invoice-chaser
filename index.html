@@ -43,6 +43,11 @@ button{font:inherit;cursor:pointer;border-radius:2px}
 .fine{font-size:12.5px;color:var(--mut);margin:14px 0 0}
 .inv{border-top:2px solid var(--ink);padding:20px 0 22px;margin-bottom:8px}
 .inv-head{display:flex;justify-content:space-between;gap:16px;align-items:baseline}
+.inv-head .grow{flex:1;min-width:0}
+.toggle{background:transparent;border:1px solid var(--line);color:var(--mut);width:34px;height:34px;flex:none;align-self:center;font-size:15px;line-height:1}
+.toggle:hover{border-color:var(--ink);color:var(--ink)}
+.inv.collapsed{padding-bottom:14px}
+.inv.collapsed .inv-body{display:none}
 .client{font-family:Georgia,serif;font-size:24px;line-height:1.15}
 .meta{color:var(--mut);font-size:13.5px;margin-top:3px}
 .amount{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:26px;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -59,6 +64,8 @@ button{font:inherit;cursor:pointer;border-radius:2px}
 .rail .seg.done:after{background:var(--green);border-color:var(--green)}
 .rail .seg.next{color:var(--amber);font-weight:600}
 .rail .seg.next:after{border-color:var(--amber);background:var(--amber2)}
+.rail .seg.skipped{color:#b3ac99;text-decoration:line-through}
+.rail .seg.skipped:after{border-color:#cfc8b2;background:transparent}
 .log{font-size:14.5px;color:#3c3f3a;margin:12px 0 0}
 .log b{color:var(--ink)}
 .actions{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
@@ -106,7 +113,7 @@ footer{border-top:1px solid var(--line);margin-top:48px;padding-top:18px;display
         <input id="due" name="dueDate" type="date" required></div>
       </div>
       <button class="primary" type="submit">Start chasing</button>
-      <p class="fine">Reminders go out three days before the due date, on the day, then at +3, +7 and +14 days — until paid.</p>
+      <p class="fine">Reminders send automatically — three days before the due date, on the day, then at +3, +7 and +14 days — until paid. No need to keep this page open.</p>
     </form>
   </section>
 
@@ -128,10 +135,17 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>'$'+Number(n||0).toLocaleString('en-US',{maximumFractionDigits:2});
 const fmtDate=s=>{const d=new Date(s+'T00:00:00');return isNaN(d)?esc(s):d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})};
+// The Sprite is the agent's home: invoices sync there so reminders send
+// automatically even with this page closed. The Vercel mirror talks to it too.
+const API=location.hostname.endsWith('sprites.app')?'':'https://invoice-chaser-carb3.sprites.app';
+const TZ=Intl.DateTimeFormat().resolvedOptions().timeZone;
 let invs=JSON.parse(localStorage.getItem('chaser-simple')||'null');
 if(!invs){const d=o=>new Date(Date.now()+o*864e5).toISOString().slice(0,10);
-  invs=[{id:1,number:'INV-1042',client:'Acme Studio',email:'billing@acme.example',amount:2400,currency:'USD',dueDate:d(-8),status:'open',sentSteps:[-3,0,3],log:'Three reminders sent. Next: the firm reminder.'}];save()}
+  invs=[{id:1,number:'INV-1042',client:'Acme Studio',email:'billing@acme.example',amount:2400,currency:'USD',dueDate:d(-8),status:'open',sentSteps:[-3,0,3]}];save()}
 function save(){localStorage.setItem('chaser-simple',JSON.stringify(invs))}
+// Collapse state per invoice; everything starts open.
+let collapsed=JSON.parse(localStorage.getItem('chaser-collapsed')||'{}');
+function toggle(id){collapsed[id]=!collapsed[id];localStorage.setItem('chaser-collapsed',JSON.stringify(collapsed));render()}
 function statusOf(i){
   if(i.status==='paid')return['Paid — agent stopped','st-paid'];
   const d=daysOverdue(i);
@@ -140,11 +154,14 @@ function statusOf(i){
   return['Due in '+(-d)+((-d)===1?' day':' days'),'st-open'];
 }
 function rail(i){
-  const sent=i.sentSteps||[],next=i.status==='paid'?null:nextStep(i);
+  const sent=i.sentSteps||[],due=i.status==='paid'?null:dueStep(i),
+    next=i.status==='paid'?null:nextStep(i),skipped=skippedSteps(i);
   return '<div class="rail">'+STEPS.map(s=>{
-    const cls=sent.includes(s.day)?'done':(next&&next.day===s.day?'next':'');
+    const cls=sent.includes(s.day)?'done':skipped.includes(s.day)?'skipped':
+      (due&&due.day===s.day)||(next&&next.day===s.day)?'next':'';
     const when=s.day<0?Math.abs(s.day)+'d before':s.day===0?'Due day':'+'+s.day+' days';
-    return `<div class="seg ${cls}">${esc(s.tone)}<br>${when}</div>`}).join('')+'</div>';
+    const note=skipped.includes(s.day)?'skipped':when;
+    return `<div class="seg ${cls}">${esc(s.tone)}<br>${note}</div>`}).join('')+'</div>';
 }
 function render(){
   const open=invs.filter(i=>i.status!=='paid'),paid=invs.filter(i=>i.status==='paid');
@@ -153,33 +170,59 @@ function render(){
     `<div><dt>Outstanding</dt><dd>${money(sum(open))}</dd></div>
      <div class="over"><dt>Overdue</dt><dd>${money(sum(open.filter(i=>daysOverdue(i)>0)))}</dd></div>
      <div><dt>Collected</dt><dd>${money(sum(paid))}</dd></div>`;
-  $('list').innerHTML=invs.map(i=>{const[st,cls]=statusOf(i);return `
-  <article class="inv">
+  $('list').innerHTML=invs.map(i=>{const[st,cls]=statusOf(i),open=!collapsed[i.id];return `
+  <article class="inv${open?'':' collapsed'}">
     <div class="inv-head">
-      <div><div class="client">${esc(i.client)}</div>
+      <div class="grow"><div class="client">${esc(i.client)}</div>
       <div class="meta"><span class="mono">${esc(i.number||'')}</span> · ${esc(i.email)} · due ${fmtDate(i.dueDate)}</div>
       <span class="status ${cls}">${st}</span></div>
       <div class="amount">${money(i.amount)}</div>
+      <button class="toggle" onclick="toggle(${JSON.stringify(i.id)})" aria-expanded="${open}" aria-label="${open?'Collapse':'Expand'} ${esc(i.client)}">${open?'−':'+'}</button>
     </div>
+    <div class="inv-body">
     ${rail(i)}
-    <p class="log">${i.status==='paid'?'<b>Settled.</b> The agent has stopped writing to this client.':esc(i.log||'The agent will write on schedule.')}</p>
+    <p class="log">${esc(deriveLog(i))}</p>
     ${i.status!=='paid'?`<div class="actions">
-      <button class="btn" onclick="chase(${i.id})">Send next reminder now</button>
-      <button class="btn pay" onclick="paid(${i.id})">Mark paid — stop</button></div>`:''}
+      <button class="btn" onclick="chase(${JSON.stringify(i.id)})">Send next reminder now</button>
+      <button class="btn pay" onclick="paid(${JSON.stringify(i.id)})">Mark paid — stop</button></div>`:''}
+    </div>
   </article>`}).join('')||'<div class="empty">No invoices yet. Add the first one and the agent will take it from there.</div>';
 }
-async function chase(id){
-  const i=invs.find(x=>x.id===id);if(!i||i.status==='paid')return;
-  const s=nextStep(i)||STEPS[STEPS.length-1],e=emailFor(i,s);let mode='simulated';
-  i.log='Sending the '+s.tone.toLowerCase()+'…';render();
-  try{const r=await fetch('/api/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(e)});mode=(await r.json()).mode||mode}catch{}
-  if(!i.sentSteps.includes(s.day))i.sentSteps.push(s.day);
-  i.log='Sent: '+s.tone.toLowerCase()+(mode==='live-connector'?' via AgentMail.':' (simulated — connector not live).');
-  save();render();
+const isDemo=i=>String(i.email||'').endsWith('.example');
+async function api(path,body){
+  const r=await fetch(API+path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(d.error||('HTTP '+r.status));
+  return d;
 }
-function paid(id){const i=invs.find(x=>x.id===id);if(i){markPaid(i);save();render()}}
-$('f').onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));
-  invs.unshift({id:Date.now(),number:'INV-'+Math.floor(1000+Math.random()*9000),...d,currency:'USD',status:'open',sentSteps:[],log:'On the books. The agent will write on schedule.'});
-  save();render();e.target.reset()};
-render();
+// Push local invoices to the Sprite ledger, then take its word as truth
+// (auto-sent stages, paid state). Demo rows stay local only.
+async function sync(){
+  try{
+    const d=await api('/api/invoices/sync',{invoices:invs.filter(i=>!isDemo(i)).map(i=>({timeZone:TZ,...i}))});
+    const demo=invs.filter(isDemo);
+    invs=[...d.invoices,...demo.filter(x=>!d.invoices.some(y=>String(y.id)===String(x.id)))];
+    save();render();
+  }catch{/* offline: local ledger still works, syncs next load */}
+}
+async function chase(id){
+  const i=invs.find(x=>String(x.id)===String(id));if(!i||i.status==='paid')return;
+  if(isDemo(i)){const s=nextStep(i);if(s&&!i.sentSteps.includes(s.day))i.sentSteps.push(s.day);save();render();return}
+  try{const d=await api('/api/invoices/'+encodeURIComponent(id)+'/send',{});
+    Object.assign(i,d.invoice);save();render();
+    if(d.error)alert('Could not send: '+d.error);
+  }catch(e){alert('Could not reach the agent: '+e.message)}
+}
+async function paid(id){
+  const i=invs.find(x=>String(x.id)===String(id));if(!i)return;
+  markPaid(i);save();render();
+  if(!isDemo(i))try{const d=await api('/api/invoices/'+encodeURIComponent(id)+'/paid',{});Object.assign(i,d.invoice);save();render()}catch{sync()}
+}
+$('f').onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));
+  const inv={id:Date.now(),number:'INV-'+Math.floor(1000+Math.random()*9000),...d,amount:Number(d.amount),currency:'USD',status:'open',sentSteps:[],timeZone:TZ};
+  invs.unshift(inv);save();render();e.target.reset();
+  try{const r=await api('/api/invoices',inv);Object.assign(inv,r.invoice);save();render()}
+  catch{sync()}};
+render();sync();
+setInterval(sync,60000); // reflect automatic sends while the page is open
 </script></body></html>
