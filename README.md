@@ -5,6 +5,7 @@ Get paid, without the awkward chase.
 Freelancers and small businesses finish the work, then wait weeks to be paid. Chasing a client for money is awkward, and easy to forget. Invoice Chaser handles the follow-up: add an invoice once, and the agent writes to the client on a polite-to-firm schedule until the invoice is settled.
 
 **Live:** https://invoice-chaser-carb3.sprites.app
+
 **Mirror:** https://fly-invoice-chaser.vercel.app
 
 ## How it works
