@@ -16,7 +16,7 @@ function discoverGateway() {
   });
 }
 let inboxCache = {};
-const preferredEmail = () => String(process.env.AGENTMAIL_PREFERRED_EMAIL || 'invoicer-700@agentmail.to').trim().toLowerCase();
+const preferredEmail = () => String(process.env.AGENTMAIL_PREFERRED_EMAIL || 'ledgerpost-700@agentmail.to').trim().toLowerCase();
 const addressesOf = box => [...new Set([box && box.inbox_id, box && box.email, ...((box && box.aliases) || [])].filter(Boolean).map(x => String(x).toLowerCase()))];
 let displayNameCache = {};
 async function getJson(url, headers) {
@@ -48,7 +48,7 @@ async function inboxInfo(base, headers) {
     if (id) box = { inbox_id: id, email: (me.inbox && me.inbox.email) || null, aliases: (me.inbox && me.inbox.aliases) || [] };
   }
   if (!box) {
-    const c = await fetch(`${base}/v0/inboxes`, { method: 'POST', headers, body: JSON.stringify({ username: 'invoicer-700', display_name: 'Invoice Chaser', client_id: 'invoice-chaser-sprite' }) });
+    const c = await fetch(`${base}/v0/inboxes`, { method: 'POST', headers, body: JSON.stringify({ username: 'ledgerpost-700', display_name: 'Invoice Chaser', client_id: 'invoice-chaser-sprite' }) });
     box = await c.json().catch(() => ({}));
     if (!box.inbox_id && !box.email) box = null;
   }

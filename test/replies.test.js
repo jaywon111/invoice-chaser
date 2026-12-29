@@ -98,9 +98,9 @@ test('tick polls replies before sending: reply that morning blocks reminder', as
 test('renamed sender: own mail from new main address is ignored, old alias too', async () => {
   const calls = [], invoices = [{ ...base }];
   const s = await processReplies(invoices, [
-    msg({ message_id: 'new-own', from: 'Neil <invoicer-700@agentmail.to>', labels: [], text: 'Invoice INV-8788 reminder ref:abc123' }),
+    msg({ message_id: 'new-own', from: 'Neil <ledgerpost-700@agentmail.to>', labels: [], text: 'Invoice INV-8788 reminder ref:abc123' }),
     msg({ message_id: 'old-own', from: 'Neil <oluwajuwonlo-8592@agentmail.to>', labels: [], text: 'Invoice INV-8788 reminder' }),
-  ], { sendEmail: sender(calls), now, processed: new Set(), ownAddresses: ['oluwajuwonlo-8592@agentmail.to', 'invoicer-700@agentmail.to'] });
+  ], { sendEmail: sender(calls), now, processed: new Set(), ownAddresses: ['oluwajuwonlo-8592@agentmail.to', 'ledgerpost-700@agentmail.to'] });
   assert.equal(s.matched.length, 0);
   assert.equal(calls.length, 0);
   assert.equal(invoices[0].status, 'open');

@@ -88,17 +88,17 @@ test('listMessages polls agent inbox and fetches missing bodies', async () => {
 });
 
 
-test('renamed inbox: org list prefers invoicer-700 main address, keeps old id/alias', async () => {
+test('renamed inbox: org list prefers ledgerpost-700 main address, keeps old id/alias', async () => {
   mockFetch({
     'GET /v0/inboxes': { inboxes: [
       { inbox_id: 'other@agentmail.to', email: 'other@agentmail.to', aliases: [] },
-      { inbox_id: 'oluwajuwonlo-8592@agentmail.to', email: 'invoicer-700@agentmail.to', aliases: ['oluwajuwonlo-8592@agentmail.to'] },
+      { inbox_id: 'oluwajuwonlo-8592@agentmail.to', email: 'ledgerpost-700@agentmail.to', aliases: ['oluwajuwonlo-8592@agentmail.to'] },
     ] },
   });
   const box = await send.inboxInfo('https://api.test', {});
   assert.equal(box.inbox_id, 'oluwajuwonlo-8592@agentmail.to');
-  assert.equal(box.email, 'invoicer-700@agentmail.to');
-  assert.deepEqual(box.addresses.sort(), ['invoicer-700@agentmail.to', 'oluwajuwonlo-8592@agentmail.to']);
+  assert.equal(box.email, 'ledgerpost-700@agentmail.to');
+  assert.deepEqual(box.addresses.sort(), ['ledgerpost-700@agentmail.to', 'oluwajuwonlo-8592@agentmail.to']);
 });
 
 test('org list with multiple unrelated inboxes does not guess or create', async () => {
