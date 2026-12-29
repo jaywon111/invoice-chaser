@@ -169,6 +169,7 @@ body.authed .summary{display:grid}
       </div>
       <button class="primary" type="submit" id="loginBtn">Log in</button>
       <p class="fine" id="loginMsg"></p>
+      <button type="button" class="primary" id="workosBtn" style="display:none;margin-top:10px" onclick="location.href=API+'/api/auth/workos/start'">Continue with WorkOS</button>
       <p class="fine" id="loginAlt">First time here? <button type="button" class="linkbtn" onclick="setAuthMode('code')">Get an email code</button> and set a password.</p>
     </form>
   </div>
@@ -454,6 +455,12 @@ $('loginForm').onsubmit=async e=>{e.preventDefault();
 };
 // Persistent session: if we have one, show the app immediately (no code on
 // reload), then confirm it with the server in the background.
+// WorkOS callback returns session in URL fragment; store and scrub it.
+(function(){const h=new URLSearchParams(location.hash.slice(1));
+ if(h.get('workos_token')){session={token:h.get('workos_token'),email:h.get('email')||''};
+  localStorage.setItem('chaser-session',JSON.stringify(session));history.replaceState(null,'',location.pathname);}
+ if(h.get('workos_error'))setTimeout(()=>{$('loginMsg').className='fine err';$('loginMsg').textContent='WorkOS login failed: '+h.get('workos_error')},50);})();
+fetch(API+'/api/health').then(r=>r.json()).then(d=>{if(d.workos_login)$('workosBtn').style.display=''}).catch(()=>{});
 if(session){showApp();api('/api/auth/me').catch(()=>{})}else{setAuthMode('password');showLogin()}
 setInterval(()=>{if(session)sync()},60000);
 </script>

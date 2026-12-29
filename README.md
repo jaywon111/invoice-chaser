@@ -18,6 +18,12 @@ Freelancers and small businesses finish the work, then wait weeks to be paid. Ch
 
 The agent runs as the `http` service on the Sprite `invoice-chaser` (Fly org `jay-269`), a small Node server on port 8080 with a public URL.
 
+Three Sprites connectors, keys never on the Sprite:
+
+- **AgentMail** sends reminders and receives client replies.
+- **Pinecone** is client memory: replies and settlements are embedded into a per-owner namespace (`invoice-chaser-memory` index, created on first use). Before each reminder the agent recalls that client's past behaviour (promises, questions, disputes, late payment) and adjusts wording, never the schedule. Without the connector it falls back to the same hint derived from the local ledger.
+- **WorkOS** (Custom API connector to `api.workos.com`, AuthKit PKCE, no client secret on the Sprite) offers optional "Continue with WorkOS" login. Email-code/password login stays as fallback and existing users/ledgers are preserved: a WorkOS sign-in with the same email opens the same ledger.
+
 Email goes through the **AgentMail Sprites connector**. The app discovers the connector at runtime with `sprite-env connectors find agentmail` and calls the gateway at `http://sprite.internal/v1/gateway/agentmail/<connection_id>/v0/...`. The AgentMail API key is stored encrypted in the Fly organisation and never lands on the Sprite.
 
 Inbox discovery handles inbox-scoped keys: it tries listing inboxes, falls back to `/v0/auth/me` when listing is forbidden, and creates an inbox only if none exists. Until the connector is connected, sends are simulated so the demo never emails anyone by accident.
@@ -44,10 +50,11 @@ The preferred public sender is `ledgerpost-700@agentmail.to` (`AGENTMAIL_PREFERR
 
 ```bash
 npm start   # port 8080, override with PORT
-npm test    # 37 tests
+npm test    # 42 tests
 ```
 
 For a live send outside a Sprite, set `AGENTMAIL_API_KEY` and, optionally, `AGENTMAIL_INBOX_ID`.
+Pinecone/WorkOS setup: connect Pinecone in Fly dashboard (grant `invoice-chaser`); for WorkOS create a WorkOS project, enable AuthKit, register redirect URI `https://invoice-chaser-carb3.sprites.app/api/auth/workos/callback`, add a Custom API connector (base `https://api.workos.com`, header `Authorization: Bearer <key>`, grant `invoice-chaser`), then set `WORKOS_CLIENT_ID` and `WORKOS_GATEWAY_URL` on the Sprite.
 
 ## Email identity and deliverability
 

@@ -4,6 +4,10 @@ const store = require('./lib/store');
 const scheduler = require('./lib/scheduler');
 const { createAuth, normEmail } = require('./lib/auth');
 const { classifyReply, cleanReplyText, nextStep, dueStep, deriveLog, emailFor, markPaid, newReplyToken, STEPS } = require('./lib/chaser');
+const connectors = require('./lib/connectors');
+const memory = require('./lib/memory');
+const workos = require('./lib/workos');
+const crypto = require('crypto');
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 function cleanInvoice(raw, existing, ownerEmail) {
@@ -84,13 +88,37 @@ function createApp(deps = {}) {
     const me = auth.sessionEmail(token);
     const requireAuth = () => { if (!me) json(401, { error: 'login required' }); return me; };
 
-    if (url === '/api/health') return discoverGateway().then(g => json(200, {
+    if (url === '/api/health') return Promise.all([discoverGateway(), connectors.discover('pinecone'), workos.configured()]).then(([g, pc, wo]) => json(200, {
       ok: true, agent: 'invoice-chaser', sprite: process.env.SPRITE_NAME || null,
       agentmail_connector: g ? 'connected' : 'not-connected',
+      pinecone_connector: pc ? 'connected' : 'not-connected', client_memory: pc ? 'pinecone' : 'local-fallback',
+      workos_login: !!wo,
       scheduler: { running: sched.state.running, interval_ms: sched.state.intervalMs, last_tick_at: sched.state.lastTickAt, last_result: sched.state.lastResult },
       reply_polling: true, multi_user: true, store: 'disk',
     }));
 
+    // --- optional WorkOS AuthKit login (PKCE); fallback below untouched ---
+    if (url === '/api/auth/workos/start' && req.method === 'GET') return (async () => {
+      if (!(await workos.configured())) return json(501, { error: 'WorkOS not configured yet' });
+      const state = crypto.randomBytes(24).toString('base64url');
+      const { verifier, challenge } = workos.pkce();
+      auth.putOauth(state, verifier);
+      res.statusCode = 302; res.setHeader('Location', workos.startUrl(state, challenge)); res.end();
+    })();
+    if (url === '/api/auth/workos/callback' && req.method === 'GET') return (async () => {
+      const q = new URL(req.url, 'http://x').searchParams;
+      const verifier = auth.takeOauth(q.get('state'));
+      if (!verifier || !q.get('code')) { res.statusCode = 302; res.setHeader('Location', '/#workos_error=expired'); return res.end(); }
+      const r = await workos.exchange(q.get('code'), verifier);
+      if (r.error) { res.statusCode = 302; res.setHeader('Location', '/#workos_error=' + encodeURIComponent(r.error)); return res.end(); }
+      const sess = auth.createSession(r.email);
+      const invoices = db.load(); let claimed = 0;
+      for (const inv of invoices) if (!inv.ownerEmail && normEmail(inv.replyToEmail) === r.email) { inv.ownerEmail = r.email; claimed++; }
+      if (claimed) db.save(invoices);
+      res.statusCode = 302;
+      res.setHeader('Location', '/#workos_token=' + sess.token + '&email=' + encodeURIComponent(r.email));
+      res.end();
+    })();
     // --- login: 6-digit code by AgentMail ---
     if (url === '/api/auth/request' && req.method === 'POST') return readBody(async body => {
       const email = normEmail(body.email);
@@ -170,13 +198,13 @@ function createApp(deps = {}) {
       const inv = invoices.find(i => String(i.id) === decodeURIComponent(m[1]) && normEmail(i.ownerEmail) === me);
       if (!inv) return json(404, { error: 'invoice not found' });
       if (m[2] === 'delete') { db.save(invoices.filter(i => i !== inv)); return json(200, { ok: true }); }
-      if (m[2] === 'paid') { markPaid(inv); db.save(invoices); return json(200, { invoice: present(inv) }); }
+      if (m[2] === 'paid') { markPaid(inv); db.save(invoices); memory.remember(inv, inv.paidAt.slice(0,10) > inv.dueDate ? 'paid-late' : 'paid', 'Invoice settled.').catch(()=>{}); return json(200, { invoice: present(inv) }); }
       if (m[2] === 'resume') {
         if (inv.status !== 'paid') { inv.status = 'open'; delete inv.pausedUntil; }
         db.save(invoices); await sched.run();
         return json(200, { invoice: present(db.load().find(i => i.replyToken === inv.replyToken) || inv) });
       }
-      const out = await scheduler.sendManual(inv, sendEmail, new Date());
+      const out = await scheduler.sendManual(inv, sendEmail, new Date(), invoices);
       db.save(invoices);
       if (!out) return json(200, { invoice: present(inv), note: 'paid, paused, or all reminders sent' });
       json(out.res.ok ? 200 : 502, { invoice: present(inv), step: out.step, mode: out.res.mode, error: out.res.error || null });
