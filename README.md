@@ -28,7 +28,6 @@ Email goes through the **AgentMail Sprites connector**. The app discovers the co
 
 Inbox discovery handles inbox-scoped keys: it tries listing inboxes, falls back to `/v0/auth/me` when listing is forbidden, and creates an inbox only if none exists. Until the connector is connected, sends are simulated so the demo never emails anyone by accident.
 
-The preferred public sender is `ledgerpost-700@agentmail.to` (`AGENTMAIL_PREFERRED_EMAIL` overrides it). AgentMail can change an inbox's main address in place, keeping threads/messages/API keys. On the free plan the old address is not kept as a receiving alias (aliases need a paid plan), so rename before real clients rely on the old address. Changing the address requires an AgentMail key with `inbox_update`. The app is rename-safe either way: discovery prefers the renamed main address, reply polling keeps using the stable `inbox_id`, and own-mail filtering recognises both old and new addresses. Client replies are cleaned before display/classification, stripping quoted `On ... wrote:` history so only the client's new words show.
 
 ## API
 
@@ -59,9 +58,3 @@ Pinecone/WorkOS setup: connect Pinecone in Fly dashboard (grant `invoice-chaser`
 ## Email identity and deliverability
 
 Reminders use a plain subject (`Invoice INV-1234 from Your Business`), name the business in the first line and signature, and send both plain-text and simple HTML versions. The payload sets **no** `reply_to`: clients reply to the agent's inbox, the agent reads and classifies the reply, pauses the chase where appropriate, and emails the owner a summary at the address saved with the invoice. Before sending, the app also tries to set the AgentMail inbox `display_name` to the business name; AgentMail controls From display name at inbox level, not per message, and an inbox-scoped key may refuse that update, so the subject/body identification does not depend on it.
-
-The shared `@agentmail.to` address can still land in spam: it carries shared sending reputation and, on the free tier, a “Sent via AgentMail” footer. AgentMail's docs say the Free plan includes 1 custom domain. With a domain the owner controls, add it in the AgentMail Console, publish the exact records AgentMail returns (receiving MX, `mail` MX for bounces, SPF TXT on `mail.<domain>`, DKIM selector TXT, and DMARC TXT with a `rua=mailto:` reporting address), wait for verification, then create/use an inbox on that domain. That gives the business its own authenticated sending domain and reputation. No domain or DNS change is made by this app.
-
-## Honest limits
-
-Reply classification is rule-based, and a client saying "paid" pauses the chase but does not settle it: payment confirmation is still manual, you tap **Mark paid — stop**. Processed reply ids persist in `data/meta.json` so re-polls never double-notify. Invoices persist in a JSON file on the Sprite's disk (`data/invoices.json`, atomic writes) and sync from the browser, so the scheduler owns them even when the page is closed. If the Sprite sleeps or restarts, the scheduler catches up on wake/boot rather than at the exact minute. Accounts are email-code login with hashed codes/sessions (`data/auth.json`); every invoice is owner-scoped server-side. Honest limits: one shared AgentMail inbox serves all owners (reply tokens keep matching exact), sessions are bearer tokens in browser storage, and there is no account recovery beyond requesting a fresh code, no roles/teams, and no payment collection. Next step: a payment webhook that settles the invoice automatically.
