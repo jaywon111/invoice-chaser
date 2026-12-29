@@ -68,3 +68,21 @@ test('send payload includes reply_to, text+html, and sets inbox display name', a
   assert.match(post.body.html, /Hello &lt;client&gt;/);
   delete process.env.AGENTMAIL_GATEWAY_URL;
 });
+
+test('listMessages polls agent inbox and fetches missing bodies', async () => {
+  process.env.AGENTMAIL_GATEWAY_URL = 'https://api.test';
+  const calls = mockFetch({
+    'GET /v0/inboxes': { inboxes: [{ inbox_id: 'agent@agentmail.to' }] },
+    'GET /v0/inboxes/agent%40agentmail.to/messages?limit=50': { messages: [
+      { message_id: 'm1', from: 'client@x.com', subject: 'Re: Invoice INV-1', preview: 'Paid today', labels: ['received'] },
+      { message_id: 'm2', from: 'client@x.com', subject: 'Re: Invoice INV-1', labels: ['received'] },
+    ] },
+    'GET /v0/inboxes/agent%40agentmail.to/messages/m2': { message_id: 'm2', text: 'Will pay Friday' },
+  });
+  const box = await send.listMessages(50);
+  assert.equal(box.ok, true);
+  assert.equal(box.inbox, 'agent@agentmail.to');
+  assert.equal(box.messages[0].preview, 'Paid today');
+  assert.equal(box.messages[1].text, 'Will pay Friday');
+  delete process.env.AGENTMAIL_GATEWAY_URL;
+});

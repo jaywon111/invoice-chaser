@@ -83,12 +83,14 @@ test('classify', () => {
   assert.equal(classifyReply('Amount is wrong'), 'dispute');
 });
 
-test('personalized plain email identifies business and reply-to', () => {
+test('personalized email: business signature, replies go to the agent inbox', () => {
   const e = emailFor({ ...inv(), businessName: 'Jay Studio', replyToEmail: 'jay@example.com' }, { day: 0, tone: 'Due today' });
   assert.equal(e.subject, 'Invoice INV-1 from Jay Studio');
   assert.match(e.body, /reminder from Jay Studio/);
-  assert.match(e.body, /Kind regards,\nJay Studio\njay@example\.com/);
-  assert.equal(e.replyTo, 'Jay Studio <jay@example.com>');
+  assert.match(e.body, /Kind regards,\nJay Studio$/);
+  assert.match(e.body, /reply to this email.*agent handling this invoice for Jay Studio/s);
+  assert.equal(e.replyTo, undefined); // no owner bypass: agent reads replies
+  assert.doesNotMatch(e.body, /jay@example\.com/);
   assert.equal(e.displayName, 'Jay Studio');
   assert.doesNotMatch(e.subject + e.body, /final notice|pay now|urgent|act now/i);
 });

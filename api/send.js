@@ -88,6 +88,35 @@ async function sendEmail({ to, subject, body, replyTo, displayName, businessName
     return { ok: r.ok, mode: gateway ? 'live-connector' : 'live', from: inbox, display_name: displayName || businessName || null, display_name_set: displayNameSet, reply_to: replyTo || null, status: r.status, body: text.slice(0, 500), ...(r.ok ? {} : { error: 'AgentMail HTTP ' + r.status }) };
   } catch (e) { return { ok: false, mode: 'live', error: String(e.message || e) }; }
 }
+
+// Poll the agent inbox for client replies. List first; fetch the full body
+// only for messages whose listing has no text (preview usually suffices).
+async function listMessages(limit = 50) {
+  const gateway = await discoverGateway();
+  const key = process.env.AGENTMAIL_API_KEY;
+  if (!gateway && !key) return { ok: false, mode: 'simulated', messages: [], error: 'AgentMail connector not connected' };
+  const base = gateway || 'https://api.agentmail.to';
+  const headers = { 'Content-Type': 'application/json', ...(gateway ? {} : { Authorization: `Bearer ${key}` }) };
+  try {
+    const inbox = await inboxId(base, headers);
+    if (!inbox) return { ok: false, mode: 'live', messages: [], error: 'no AgentMail inbox available' };
+    const r = await fetch(`${base}/v0/inboxes/${encodeURIComponent(inbox)}/messages?limit=${limit}`, { headers });
+    if (!r.ok) return { ok: false, mode: gateway ? 'live-connector' : 'live', inbox, messages: [], error: 'AgentMail HTTP ' + r.status };
+    const d = await r.json().catch(() => ({}));
+    const list = d.messages || d.data || [];
+    let detailFetches = 0;
+    for (const m of list) {
+      if (!m.text && !m.preview && (m.message_id || m.id) && detailFetches < 20) {
+        detailFetches++;
+        const full = await getJson(`${base}/v0/inboxes/${encodeURIComponent(inbox)}/messages/${encodeURIComponent(m.message_id || m.id)}`, headers);
+        if (full.text) m.text = full.text;
+        if (!m.subject && full.subject) m.subject = full.subject;
+        if (!m.from && full.from) m.from = full.from;
+      }
+    }
+    return { ok: true, mode: gateway ? 'live-connector' : 'live', inbox, messages: list };
+  } catch (e) { return { ok: false, mode: 'live', messages: [], error: String(e.message || e) }; }
+}
 module.exports = async (req, res) => {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
   const { to, subject, body, replyTo, reply_to, displayName, businessName } = req.body || {};
@@ -97,6 +126,7 @@ module.exports = async (req, res) => {
   res.status(r.ok ? 200 : 502).json(r);
 };
 module.exports.sendEmail = sendEmail;
+module.exports.listMessages = listMessages;
 module.exports.discoverGateway = discoverGateway;
 module.exports.inboxId = inboxId;
 module.exports._clearInboxCache = () => { inboxCache = {}; displayNameCache = {}; };

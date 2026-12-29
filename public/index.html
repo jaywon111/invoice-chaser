@@ -79,7 +79,9 @@ footer{border-top:1px solid var(--line);margin-top:48px;padding-top:18px;display
 </style></head><body><div class="wrap">
 <header>
   <div class="wordmark"><b>Invoice</b> <span>Chaser</span></div>
-  <div class="agent-state"><span class="dot"></span> Agent on duty · Fly Sprite</div>
+  <div class="agent-state"><span class="dot"></span> Agent on duty · Fly Sprite
+    <span id="account" style="text-transform:none;letter-spacing:0"></span>
+    <button id="logout" class="toggle" style="display:none;width:auto;padding:0 10px" onclick="logout()">Log out</button></div>
 </header>
 
 <section class="hero">
@@ -97,16 +99,28 @@ footer{border-top:1px solid var(--line);margin-top:48px;padding-top:18px;display
   <div><span class="n">III.</span><b>Paid means stop</b><p>One tap ends the chase. No more emails, ever.</p></div>
 </section>
 
-<main>
+<section id="login" style="max-width:440px;padding:36px 0">
+  <h2>Log in</h2>
+  <p class="sub">Your ledger is private to your account. We email you a 6-digit code — no password.</p>
+  <form id="loginForm">
+    <label for="loginEmail">Your email</label>
+    <input id="loginEmail" type="email" required placeholder="you@yourbusiness.com" autocomplete="email">
+    <div id="codeRow" style="display:none">
+      <label for="loginCode">6-digit code</label>
+      <input id="loginCode" inputmode="numeric" autocomplete="one-time-code" placeholder="123456">
+    </div>
+    <button class="primary" type="submit" id="loginBtn">Email me a code</button>
+    <p class="fine" id="loginMsg"></p>
+  </form>
+</section>
+<main id="appMain" style="display:none">
   <section>
     <h2>New invoice</h2>
     <p class="sub">The agent takes it from here.</p>
     <form id="f">
       <label for="businessName">Your business / name</label>
       <input id="businessName" name="businessName" required placeholder="Jay Studio" autocomplete="organization">
-      <label for="replyToEmail">Your reply-to email</label>
-      <input id="replyToEmail" name="replyToEmail" type="email" required placeholder="you@yourbusiness.com" autocomplete="email">
-      <p class="fine" style="margin:-6px 0 18px">Saved on this device. Clients see your business name in the subject and signature, and replies go to this email.</p>
+      <p class="fine" style="margin:-6px 0 18px">Clients see your business name in the subject and signature. Their replies go to the agent, which reads them, pauses the chase, and emails the summary to your account email.</p>
       <label for="client">Client</label>
       <input id="client" name="client" required placeholder="Nova Studio" autocomplete="organization">
       <label for="email">Client email</label>
@@ -142,17 +156,26 @@ const money=n=>'$'+Number(n||0).toLocaleString('en-US',{maximumFractionDigits:2}
 const fmtDate=s=>{const d=new Date(s+'T00:00:00');return isNaN(d)?esc(s):d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})};
 // The Sprite is the agent's home: invoices sync there so reminders send
 // automatically even with this page closed. The Vercel mirror talks to it too.
-const API=location.hostname.endsWith('sprites.app')?'':'https://invoice-chaser-carb3.sprites.app';
+const API=(location.hostname.endsWith('sprites.app')||['localhost','127.0.0.1'].includes(location.hostname))?'':'https://invoice-chaser-carb3.sprites.app';
 const TZ=Intl.DateTimeFormat().resolvedOptions().timeZone;
-let invs=JSON.parse(localStorage.getItem('chaser-simple')||'null');
-if(!invs){const d=o=>new Date(Date.now()+o*864e5).toISOString().slice(0,10);
-  invs=[{id:1,number:'INV-1042',client:'Acme Studio',email:'billing@acme.example',amount:2400,currency:'USD',dueDate:d(-8),status:'open',sentSteps:[-3,0,3]}];save()}
-function save(){localStorage.setItem('chaser-simple',JSON.stringify(invs))}
+let session=JSON.parse(localStorage.getItem('chaser-session')||'null');
+let invs=[];
+const invKey=()=> 'chaser-simple:'+(session?session.email:'anon');
+function loadLocal(){
+  invs=JSON.parse(localStorage.getItem(invKey())||'null');
+  if(!invs){const d=o=>new Date(Date.now()+o*864e5).toISOString().slice(0,10);
+    invs=[{id:1,number:'INV-1042',client:'Acme Studio',email:'billing@acme.example',amount:2400,currency:'USD',dueDate:d(-8),status:'open',sentSteps:[-3,0,3]}];save()}
+}
+function save(){localStorage.setItem(invKey(),JSON.stringify(invs))}
 // Collapse state per invoice; everything starts open.
 let collapsed=JSON.parse(localStorage.getItem('chaser-collapsed')||'{}');
 function toggle(id){collapsed[id]=!collapsed[id];localStorage.setItem('chaser-collapsed',JSON.stringify(collapsed));render()}
 function statusOf(i){
   if(i.status==='paid')return['Paid — agent stopped','st-paid'];
+  if(i.status==='paid-claim')return['Client says paid — paused','st-paid'];
+  if(i.status==='disputed')return['Disputed — paused','st-over'];
+  if(i.status==='question')return['Client question — paused','st-over'];
+  if(i.status==='promise'&&isPaused(i))return['Payment promised — paused','st-open'];
   const d=daysOverdue(i);
   if(d>0)return[d+(d===1?' day':' days')+' overdue','st-over'];
   if(d===0)return['Due today','st-over'];
@@ -187,15 +210,20 @@ function render(){
     <div class="inv-body">
     ${rail(i)}
     <p class="log">${esc(deriveLog(i))}</p>
+    ${i.lastReply?`<p class="log">Client replied: “${esc(String(i.lastReply.text||'').slice(0,180))}”</p>`:''}
     ${i.status!=='paid'?`<div class="actions">
-      <button class="btn" onclick="chase(${JSON.stringify(i.id)})">Send next reminder now</button>
+      ${isPaused(i)?`<button class="btn" onclick="resume(${JSON.stringify(i.id)})">Resume chase</button>`
+        :`<button class="btn" onclick="chase(${JSON.stringify(i.id)})">Send next reminder now</button>`}
       <button class="btn pay" onclick="paid(${JSON.stringify(i.id)})">Mark paid — stop</button></div>`:''}
     </div>
   </article>`}).join('')||'<div class="empty">No invoices yet. Add the first one and the agent will take it from there.</div>';
 }
 const isDemo=i=>String(i.email||'').endsWith('.example');
 async function api(path,body){
-  const r=await fetch(API+path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+  const headers={'Content-Type':'application/json'};
+  if(session)headers.Authorization='Bearer '+session.token;
+  const r=await fetch(API+path,{method:body?'POST':'GET',headers,body:body?JSON.stringify(body):undefined});
+  if(r.status===401&&session){session=null;localStorage.removeItem('chaser-session');showLogin()}
   const d=await r.json().catch(()=>({}));
   if(!r.ok)throw new Error(d.error||('HTTP '+r.status));
   return d;
@@ -218,6 +246,11 @@ async function chase(id){
     if(d.error)alert('Could not send: '+d.error);
   }catch(e){alert('Could not reach the agent: '+e.message)}
 }
+async function resume(id){
+  const i=invs.find(x=>String(x.id)===String(id));if(!i)return;
+  i.status='open';delete i.pausedUntil;save();render();
+  if(!isDemo(i))try{const d=await api('/api/invoices/'+encodeURIComponent(id)+'/resume',{});Object.assign(i,d.invoice);save();render()}catch{sync()}
+}
 async function paid(id){
   const i=invs.find(x=>String(x.id)===String(id));if(!i)return;
   markPaid(i);save();render();
@@ -225,14 +258,39 @@ async function paid(id){
 }
 $('f').onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));
   const inv={id:Date.now(),number:'INV-'+Math.floor(1000+Math.random()*9000),...d,amount:Number(d.amount),currency:'USD',status:'open',sentSteps:[],timeZone:TZ};
-  localStorage.setItem('chaser-profile',JSON.stringify({businessName:d.businessName,replyToEmail:d.replyToEmail}));
+  localStorage.setItem('chaser-profile:'+session.email,JSON.stringify({businessName:d.businessName}));
   invs.unshift(inv);save();render();e.target.reset();
-  $('businessName').value=d.businessName;$('replyToEmail').value=d.replyToEmail;
+  $('businessName').value=d.businessName;
   try{const r=await api('/api/invoices',inv);Object.assign(inv,r.invoice);save();render()}
   catch{sync()}};
-const profile=JSON.parse(localStorage.getItem('chaser-profile')||'{}');
-if(profile.businessName)$('businessName').value=profile.businessName;
-if(profile.replyToEmail)$('replyToEmail').value=profile.replyToEmail;
-render();sync();
-setInterval(sync,60000); // reflect automatic sends while the page is open
+function showLogin(){$('login').style.display='';$('appMain').style.display='none';$('logout').style.display='none';$('account').textContent=''}
+function showApp(){
+  $('login').style.display='none';$('appMain').style.display='';$('logout').style.display='';
+  $('account').textContent=session.email;
+  const profile=JSON.parse(localStorage.getItem('chaser-profile:'+session.email)||'{}');
+  if(profile.businessName)$('businessName').value=profile.businessName;
+  loadLocal();render();sync();
+}
+async function logout(){
+  try{await api('/api/auth/logout',{})}catch{}
+  session=null;localStorage.removeItem('chaser-session');invs=[];showLogin();
+}
+let codeSent=false;
+$('loginForm').onsubmit=async e=>{e.preventDefault();
+  const email=$('loginEmail').value.trim(),msg=$('loginMsg');
+  try{
+    if(!codeSent){
+      await api('/api/auth/request',{email});
+      codeSent=true;$('codeRow').style.display='';$('loginBtn').textContent='Log in';
+      msg.textContent='Code sent to '+email+'. Check your inbox (and spam).';$('loginCode').focus();
+    }else{
+      const d=await api('/api/auth/verify',{email,code:$('loginCode').value.trim()});
+      session={token:d.token,email:d.email};
+      localStorage.setItem('chaser-session',JSON.stringify(session));
+      codeSent=false;showApp();
+    }
+  }catch(err){msg.textContent=err.message}
+};
+if(session){api('/api/auth/me').then(()=>showApp()).catch(()=>showLogin())}else showLogin();
+setInterval(()=>{if(session)sync()},60000); // reflect automatic sends/replies while open
 </script></body></html>
