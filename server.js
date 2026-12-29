@@ -110,11 +110,24 @@ function createApp(deps = {}) {
         inv.ownerEmail = email; if (!inv.replyToken) inv.replyToken = newReplyToken(); claimed++;
       }
       if (claimed) db.save(invoices);
-      json(200, { token: t, email, claimed });
+      json(200, { token: t, email, claimed, hasPassword: auth.hasPassword(email) });
     });
+    if (url === '/api/auth/password' && req.method === 'POST') return readBody(body => {
+      const r = auth.loginPassword(body.email, body.password);
+      if (r.error) return json(401, { error: r.error });
+      json(200, r);
+    });
+    if (url === '/api/auth/set-password' && req.method === 'POST') {
+      if (!requireAuth()) return;
+      return readBody(body => {
+        const r = auth.setPassword(me, body.password);
+        if (r.error) return json(400, { error: r.error });
+        json(200, { ok: true, hasPassword: true });
+      });
+    }
     if (url === '/api/auth/me' && req.method === 'GET') {
       if (!requireAuth()) return;
-      return json(200, { email: me });
+      return json(200, { email: me, hasPassword: auth.hasPassword(me) });
     }
     if (url === '/api/auth/logout' && req.method === 'POST') {
       auth.logout(token); return json(200, { ok: true });
@@ -149,11 +162,12 @@ function createApp(deps = {}) {
       await sched.run();
       json(200, { invoices: own(db.load(), me).map(present) });
     });
-    const m = /^\/api\/invoices\/([^/]+)\/(paid|send|resume)$/.exec(url);
+    const m = /^\/api\/invoices\/([^/]+)\/(paid|send|resume|delete)$/.exec(url);
     if (m && req.method === 'POST') return readBody(async () => {
       const invoices = db.load();
       const inv = invoices.find(i => String(i.id) === decodeURIComponent(m[1]) && normEmail(i.ownerEmail) === me);
       if (!inv) return json(404, { error: 'invoice not found' });
+      if (m[2] === 'delete') { db.save(invoices.filter(i => i !== inv)); return json(200, { ok: true }); }
       if (m[2] === 'paid') { markPaid(inv); db.save(invoices); return json(200, { invoice: present(inv) }); }
       if (m[2] === 'resume') {
         if (inv.status !== 'paid') { inv.status = 'open'; delete inv.pausedUntil; }

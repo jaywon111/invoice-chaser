@@ -2,125 +2,188 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Invoice Chaser — get paid, politely</title>
 <style>
-:root{--paper:#f6f3ec;--ink:#171a17;--mut:#6d6a60;--line:#d8d2c4;--green:#1d5c3f;--green2:#e7efe8;--amber:#9a5b13;--amber2:#f3e8d5;--red:#9c3428;--card:#fffdf8}
+:root{
+  --ink:#eef3ee; --mut:#a7b5aa; --faint:#7d8d81;
+  --green:#57d99a; --green-deep:#123c2a; --amber:#e8b15a; --red:#f08a7a;
+  --glass:rgba(16,32,25,.58); --glass2:rgba(22,42,33,.72);
+  --line:rgba(190,225,205,.16); --line2:rgba(190,225,205,.28);
+  --radius:18px;
+}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--paper);color:var(--ink);font-family:ui-sans-system,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.5}
-.serif{font-family:Georgia,"Times New Roman",serif}
-.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
-.wrap{max-width:1120px;margin:0 auto;padding:0 22px 64px}
-header{display:flex;justify-content:space-between;align-items:center;padding:20px 0 16px;border-bottom:1px solid var(--ink)}
-.wordmark{font-family:Georgia,serif;font-size:22px;letter-spacing:.01em}
-.wordmark b{font-weight:700}.wordmark span{color:var(--green)}
-.agent-state{display:flex;align-items:center;gap:8px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--mut)}
-.dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 0 4px var(--green2)}
-.hero{display:grid;grid-template-columns:1.5fr 1fr;gap:40px;padding:44px 0 36px;border-bottom:1px solid var(--line)}
-.kicker{font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--green);margin:0 0 14px;font-weight:700}
-h1{font-family:Georgia,serif;font-weight:400;font-size:clamp(38px,5.4vw,62px);line-height:1.04;margin:0 0 18px;letter-spacing:-.01em}
-h1 em{font-style:italic;color:var(--green)}
-.lede{font-size:18px;color:#3c3f3a;max-width:34em;margin:0}
-.ledger{align-self:end;border-top:2px solid var(--ink)}
-.ledger div{display:flex;justify-content:space-between;align-items:baseline;padding:10px 0;border-bottom:1px solid var(--line)}
-.ledger dt{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--mut)}
-.ledger dd{margin:0;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:22px;font-variant-numeric:tabular-nums}
-.ledger .over dd{color:var(--red)}
-.steps{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid var(--line)}
-.steps div{padding:18px 18px 18px 0}
-.steps div+div{border-left:1px solid var(--line);padding-left:18px}
-.steps .n{font-family:Georgia,serif;font-style:italic;color:var(--green);font-size:15px}
-.steps p{margin:4px 0 0;font-size:14px;color:#3c3f3a}
-.steps b{display:block;font-size:15px;color:var(--ink)}
-main{display:grid;grid-template-columns:380px 1fr;gap:44px;padding-top:36px;align-items:start}
-h2{font-family:Georgia,serif;font-weight:400;font-size:26px;margin:0 0 6px}
-.sub{color:var(--mut);font-size:14px;margin:0 0 22px}
-form{background:var(--card);border:1px solid var(--line);padding:24px}
-label{display:block;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--mut);margin:0 0 6px;font-weight:700}
-input{width:100%;padding:11px 12px;margin:0 0 16px;border:1px solid #c9c2b0;background:#fff;font:inherit;font-size:15px;border-radius:2px;color:var(--ink)}
-input:focus{outline:2px solid var(--green);outline-offset:1px;border-color:var(--green)}
+body{margin:0;color:var(--ink);font-family:ui-sans-system,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.55;
+  background:radial-gradient(1100px 640px at 85% -10%,#1d4a35 0%,transparent 55%),radial-gradient(900px 700px at -10% 30%,#0e2c3a 0%,transparent 55%),linear-gradient(160deg,#07130e,#050d0a 60%,#04090c);min-height:100vh;overflow-x:hidden}
+#scene{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.85}
+.wrap{position:relative;z-index:1;max-width:1140px;margin:0 auto;padding:0 20px 56px}
+.glass{background:var(--glass);backdrop-filter:blur(16px) saturate(1.25);-webkit-backdrop-filter:blur(16px) saturate(1.25);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 18px 50px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.06)}
+header{position:sticky;top:12px;z-index:20;display:flex;align-items:center;gap:14px;padding:12px 18px;margin-top:14px}
+.wordmark{font-size:19px;font-weight:750;letter-spacing:-.01em;white-space:nowrap}
+.wordmark span{color:var(--green)}
+.agent-state{display:flex;align-items:center;gap:8px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--mut);white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 0 4px rgba(87,217,154,.16);flex:none}
+.head-right{margin-left:auto;display:flex;align-items:center;gap:10px;min-width:0}
+#account{color:var(--mut);font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:34vw}
+.hero{display:grid;grid-template-columns:1.25fr .85fr;gap:26px;align-items:stretch;padding:34px 0 22px}
+.hero-copy{padding:38px 36px;display:flex;flex-direction:column;justify-content:center}
+.kicker{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--green);margin:0 0 14px;font-weight:700}
+h1{font-size:clamp(38px,5.2vw,60px);line-height:1.02;margin:0 0 16px;letter-spacing:-.025em;font-weight:800}
+h1 em{font-style:normal;color:var(--green)}
+.lede{font-size:17.5px;color:#cfdcd2;max-width:33em;margin:0}
+.summary{display:none;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:30px}
+.summary div{background:rgba(255,255,255,.045);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.summary dt{font-size:11px;letter-spacing:.13em;text-transform:uppercase;color:var(--faint)}
+.summary dd{margin:3px 0 0;font-size:23px;font-weight:750;font-variant-numeric:tabular-nums}
+.summary .over dd{color:var(--amber)}
+.login-card{padding:30px 30px 26px}
+.login-card h2,.panel h2{font-size:24px;margin:0 0 6px;letter-spacing:-.015em}
+.sub{color:var(--mut);font-size:14.5px;margin:0 0 20px}
+.tabs{display:flex;background:rgba(0,0,0,.28);border:1px solid var(--line);border-radius:12px;padding:4px;margin-bottom:20px}
+.tabs button{flex:1;background:transparent;border:0;color:var(--mut);padding:9px;border-radius:9px;font:inherit;font-weight:650;cursor:pointer}
+.tabs button.on{background:rgba(87,217,154,.16);color:var(--ink);box-shadow:inset 0 0 0 1px rgba(87,217,154,.35)}
+label{display:block;font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);margin:0 0 7px;font-weight:700}
+input{width:100%;padding:12px 14px;margin:0 0 16px;border:1px solid var(--line2);background:rgba(0,0,0,.3);font:inherit;font-size:15.5px;border-radius:12px;color:var(--ink);color-scheme:dark}
+input::placeholder{color:#5f7265}
+input:focus{outline:2px solid rgba(87,217,154,.65);outline-offset:1px;border-color:var(--green)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-button{font:inherit;cursor:pointer;border-radius:2px}
-.primary{width:100%;background:var(--ink);color:#fff;border:1px solid var(--ink);padding:13px 16px;font-weight:600;letter-spacing:.02em}
-.primary:hover{background:var(--green);border-color:var(--green)}
-.fine{font-size:12.5px;color:var(--mut);margin:14px 0 0}
-.inv{border-top:2px solid var(--ink);padding:20px 0 22px;margin-bottom:8px}
-.inv-head{display:flex;justify-content:space-between;gap:16px;align-items:baseline}
-.inv-head .grow{flex:1;min-width:0}
-.toggle{background:transparent;border:1px solid var(--line);color:var(--mut);width:34px;height:34px;flex:none;align-self:center;font-size:15px;line-height:1}
-.toggle:hover{border-color:var(--ink);color:var(--ink)}
-.inv.collapsed{padding-bottom:14px}
+button{font:inherit;cursor:pointer}
+.primary{width:100%;background:linear-gradient(180deg,#63e2a5,#3fbf82);color:#052015;border:0;padding:13px 16px;font-weight:750;border-radius:12px;box-shadow:0 8px 24px rgba(63,191,130,.28)}
+.primary:hover{filter:brightness(1.06)}
+.primary:disabled{opacity:.55;cursor:wait}
+.fine{font-size:13px;color:var(--mut);margin:14px 0 0}
+.fine.err{color:var(--red)}
+.linkbtn{background:none;border:0;color:var(--green);padding:0;font-weight:650}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:4px 0 26px}
+.step{padding:20px 22px}
+.step .n{color:var(--green);font-weight:800;font-size:13px;letter-spacing:.1em}
+.step b{display:block;font-size:16.5px;margin:5px 0 3px}
+.step p{margin:0;font-size:14px;color:var(--mut)}
+main{display:grid;grid-template-columns:370px 1fr;gap:24px;align-items:start}
+.panel{padding:28px}
+.inv{padding:22px 24px;margin-bottom:16px;position:relative}
+.inv.example{border-style:dashed;border-color:rgba(232,177,90,.45)}
+.ex-tag{position:absolute;top:-11px;left:20px;background:var(--amber);color:#2a1a02;font-size:10.5px;font-weight:800;letter-spacing:.16em;padding:3px 10px;border-radius:99px}
+.inv-head{display:flex;gap:14px;align-items:flex-start}
+.grow{flex:1;min-width:0}
+.client{font-size:22px;font-weight:750;letter-spacing:-.015em;line-height:1.15}
+.meta{color:var(--mut);font-size:13.5px;margin-top:4px;overflow-wrap:anywhere}
+.amount{font-size:25px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.toggle{background:rgba(255,255,255,.05);border:1px solid var(--line2);color:var(--mut);width:34px;height:34px;border-radius:10px;flex:none;font-size:16px;line-height:1}
+.toggle:hover{color:var(--ink);border-color:var(--green)}
 .inv.collapsed .inv-body{display:none}
-.client{font-family:Georgia,serif;font-size:24px;line-height:1.15}
-.meta{color:var(--mut);font-size:13.5px;margin-top:3px}
-.amount{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:26px;font-variant-numeric:tabular-nums;white-space:nowrap}
-.status{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;padding:3px 8px;margin-top:8px}
-.st-over{background:var(--amber2);color:var(--amber)}
-.st-open{background:#ece8db;color:#55534a}
-.st-paid{background:var(--green2);color:var(--green)}
-.rail{display:flex;align-items:flex-start;margin:20px 0 6px}
-.rail .seg{flex:1;text-align:left;position:relative;padding-top:16px;font-size:11.5px;color:var(--mut);line-height:1.3}
-.rail .seg:before{content:"";position:absolute;top:4px;left:0;right:0;height:1px;background:var(--line)}
-.rail .seg:after{content:"";position:absolute;top:0;left:0;width:9px;height:9px;border-radius:50%;background:var(--paper);border:1.5px solid #b9b29e}
-.rail .seg.done{color:var(--ink)}
-.rail .seg.done:before{background:var(--green)}
-.rail .seg.done:after{background:var(--green);border-color:var(--green)}
-.rail .seg.next{color:var(--amber);font-weight:600}
-.rail .seg.next:after{border-color:var(--amber);background:var(--amber2)}
-.rail .seg.skipped{color:#b3ac99;text-decoration:line-through}
-.rail .seg.skipped:after{border-color:#cfc8b2;background:transparent}
-.log{font-size:14.5px;color:#3c3f3a;margin:12px 0 0}
-.log b{color:var(--ink)}
-.actions{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
-.btn{background:transparent;border:1px solid var(--ink);color:var(--ink);padding:9px 16px;font-weight:600;font-size:14.5px}
-.btn:hover{background:var(--ink);color:#fff}
-.btn.pay{border-color:var(--green);color:var(--green)}
-.btn.pay:hover{background:var(--green);color:#fff}
-.empty{border:1px dashed #c9c2b0;padding:28px;color:var(--mut);font-size:15px}
-footer{border-top:1px solid var(--line);margin-top:48px;padding-top:18px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;color:var(--mut);font-size:13px}
-@media(max-width:820px){.hero{grid-template-columns:1fr;gap:26px;padding:32px 0 28px}main{grid-template-columns:1fr;gap:36px}.steps{grid-template-columns:1fr}.steps div+div{border-left:0;border-top:1px solid var(--line);padding-left:0}.amount{font-size:22px}}
-</style></head><body><div class="wrap">
-<header>
-  <div class="wordmark"><b>Invoice</b> <span>Chaser</span></div>
-  <div class="agent-state"><span class="dot"></span> Agent on duty · Fly Sprite
-    <span id="account" style="text-transform:none;letter-spacing:0"></span>
-    <button id="logout" class="toggle" style="display:none;width:auto;padding:0 10px" onclick="logout()">Log out</button></div>
+.status{display:inline-block;font-size:11px;font-weight:750;letter-spacing:.12em;text-transform:uppercase;padding:4px 10px;margin-top:10px;border-radius:99px}
+.st-over{background:rgba(232,177,90,.15);color:var(--amber)}
+.st-open{background:rgba(255,255,255,.07);color:#c4d2c7}
+.st-paid{background:rgba(87,217,154,.15);color:var(--green)}
+.rail{display:flex;margin:24px 0 4px}
+.rail .seg{flex:1;position:relative;padding-top:18px;padding-right:6px;font-size:11.5px;color:var(--faint);line-height:1.32}
+.rail .seg:before{content:"";position:absolute;top:5px;left:0;right:0;height:2px;background:rgba(255,255,255,.1);border-radius:2px}
+.rail .seg:after{content:"";position:absolute;top:0;left:0;width:11px;height:11px;border-radius:50%;background:#0b1a13;border:2px solid #496354}
+.rail .seg.done{color:#d7e5da}.rail .seg.done:before{background:var(--green)}.rail .seg.done:after{background:var(--green);border-color:var(--green)}
+.rail .seg.next{color:var(--amber);font-weight:700}.rail .seg.next:after{border-color:var(--amber);background:rgba(232,177,90,.25)}
+.rail .seg.skipped{color:#5c6d60;text-decoration:line-through}.rail .seg.skipped:after{border-color:#33473a}
+.log{font-size:14.5px;color:#c9d8cd;margin:12px 0 0}
+.actions{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
+.btn{background:rgba(255,255,255,.05);border:1px solid var(--line2);color:var(--ink);padding:10px 17px;font-weight:650;font-size:14.5px;border-radius:11px}
+.btn:hover{border-color:var(--green)}
+.btn.pay{border-color:rgba(87,217,154,.55);color:var(--green)}
+.btn.pay:hover{background:rgba(87,217,154,.14)}
+.btn.danger{border-color:transparent;color:var(--faint);margin-left:auto}
+.btn.danger:hover{color:var(--red);border-color:rgba(240,138,122,.4)}
+.btn.small{padding:8px 14px;font-size:13.5px}
+.empty{padding:30px;color:var(--mut);font-size:15px;text-align:center}
+footer{margin-top:44px;padding:22px 26px;display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;color:var(--faint);font-size:13px}
+footer b{color:var(--mut)}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+@media(max-width:860px){
+  .wrap{padding:0 14px 44px}
+  header{top:8px;padding:11px 14px;gap:10px}
+  .agent-state .where{display:none}
+  #account{display:none}
+  .hero{grid-template-columns:1fr;gap:16px;padding:20px 0 16px}
+  .hero-copy{padding:28px 24px}
+  .login-card{padding:26px 24px 22px}
+  .summary{grid-template-columns:repeat(3,1fr);gap:8px}
+  .summary div{padding:11px 12px}.summary dd{font-size:18px}
+  .steps{grid-template-columns:1fr;gap:10px}
+  main{grid-template-columns:1fr;gap:18px}
+  .panel{padding:24px 20px}
+  .inv{padding:20px}
+  .amount{font-size:21px}
+  .rail .seg{font-size:10.5px}
+  footer{flex-direction:column;gap:6px}
+}
+body.authed .summary{display:grid}
+</style></head><body>
+<canvas id="scene" aria-hidden="true"></canvas>
+<div class="wrap">
+<header class="glass">
+  <div class="wordmark">Invoice <span>Chaser</span></div>
+  <div class="agent-state"><span class="dot"></span><span class="where">Agent on duty · Fly Sprite</span><span>Live</span></div>
+  <div class="head-right">
+    <span id="account"></span>
+    <button id="logout" class="btn small" style="display:none" onclick="logout()">Log out</button>
+  </div>
 </header>
 
 <section class="hero">
-  <div>
+  <div class="hero-copy glass">
     <p class="kicker">For freelancers &amp; small studios</p>
-    <h1>Get paid, without<br>the <em>awkward chase.</em></h1>
-    <p class="lede">Add an invoice once. Your agent writes to the client — politely at first, firmer if it must — reads the reply, and stops the moment you mark it paid.</p>
+    <h1>Get paid, without the <em>awkward chase.</em></h1>
+    <p class="lede">Add an invoice once. Your agent writes to the client, politely at first and firmer if it must, reads the reply, and stops the moment you mark it paid.</p>
+    <dl class="summary" id="summary"></dl>
   </div>
-  <dl class="ledger" id="summary"></dl>
+
+  <div class="login-card glass" id="login">
+    <h2 id="loginTitle">Log in</h2>
+    <p class="sub" id="loginSub">Your ledger is private to your account.</p>
+    <div class="tabs" id="authTabs">
+      <button type="button" id="tabPw" class="on" onclick="setAuthMode('password')">Password</button>
+      <button type="button" id="tabCode" onclick="setAuthMode('code')">Email code</button>
+    </div>
+    <form id="loginForm">
+      <label for="loginEmail">Your email</label>
+      <input id="loginEmail" type="email" required placeholder="you@yourbusiness.com" autocomplete="email">
+      <div id="pwRow">
+        <label for="loginPw">Password</label>
+        <input id="loginPw" type="password" placeholder="Your password" autocomplete="current-password">
+      </div>
+      <div id="codeRow" style="display:none">
+        <label for="loginCode">6-digit code</label>
+        <input id="loginCode" inputmode="numeric" autocomplete="one-time-code" placeholder="123456">
+      </div>
+      <div id="setPwRow" style="display:none">
+        <label for="newPw">Set a password</label>
+        <input id="newPw" type="password" placeholder="At least 8 characters" autocomplete="new-password">
+        <label for="newPw2">Confirm password</label>
+        <input id="newPw2" type="password" placeholder="Same again" autocomplete="new-password">
+      </div>
+      <button class="primary" type="submit" id="loginBtn">Log in</button>
+      <p class="fine" id="loginMsg"></p>
+      <p class="fine" id="loginAlt">First time here? <button type="button" class="linkbtn" onclick="setAuthMode('code')">Get an email code</button> and set a password.</p>
+    </form>
+  </div>
+
+  <div class="login-card glass" id="welcome" style="display:none">
+    <h2 id="welcomeTitle">Welcome back</h2>
+    <p class="sub" id="welcomeSub"></p>
+    <button class="primary" onclick="document.getElementById('appMain').scrollIntoView({behavior:'smooth'})">Open my ledger</button>
+    <p class="fine">Reminders send automatically, even with this page closed. Replies are read and summarised to your email.</p>
+  </div>
 </section>
 
 <section class="steps">
-  <div><span class="n">I.</span><b>Add the invoice</b><p>Who owes you, how much, and when it is due.</p></div>
-  <div><span class="n">II.</span><b>The agent follows up</b><p>Five reminders, from a gentle heads-up to a final notice.</p></div>
-  <div><span class="n">III.</span><b>Paid means stop</b><p>One tap ends the chase. No more emails, ever.</p></div>
+  <div class="step glass"><span class="n">I</span><b>Add the invoice</b><p>Who owes you, how much, and when it is due.</p></div>
+  <div class="step glass"><span class="n">II</span><b>The agent follows up</b><p>Five reminders, from a gentle heads-up to a final notice.</p></div>
+  <div class="step glass"><span class="n">III</span><b>Paid means stop</b><p>One tap ends the chase. No more emails, ever.</p></div>
 </section>
 
-<section id="login" style="max-width:440px;padding:36px 0">
-  <h2>Log in</h2>
-  <p class="sub">Your ledger is private to your account. We email you a 6-digit code — no password.</p>
-  <form id="loginForm">
-    <label for="loginEmail">Your email</label>
-    <input id="loginEmail" type="email" required placeholder="you@yourbusiness.com" autocomplete="email">
-    <div id="codeRow" style="display:none">
-      <label for="loginCode">6-digit code</label>
-      <input id="loginCode" inputmode="numeric" autocomplete="one-time-code" placeholder="123456">
-    </div>
-    <button class="primary" type="submit" id="loginBtn">Email me a code</button>
-    <p class="fine" id="loginMsg"></p>
-  </form>
-</section>
 <main id="appMain" style="display:none">
-  <section>
+  <section class="panel glass">
     <h2>New invoice</h2>
     <p class="sub">The agent takes it from here.</p>
     <form id="f">
       <label for="businessName">Your business / name</label>
       <input id="businessName" name="businessName" required placeholder="Jay Studio" autocomplete="organization">
-      <p class="fine" style="margin:-6px 0 18px">Clients see your business name in the subject and signature. Their replies go to the agent, which reads them, pauses the chase, and emails the summary to your account email.</p>
+      <p class="fine" style="margin:-6px 0 18px">Clients see your business name in the subject and signature. Their replies go to the agent, which reads them, pauses the chase, and emails the summary to you.</p>
       <label for="client">Client</label>
       <input id="client" name="client" required placeholder="Nova Studio" autocomplete="organization">
       <label for="email">Client email</label>
@@ -132,19 +195,19 @@ footer{border-top:1px solid var(--line);margin-top:48px;padding-top:18px;display
         <input id="due" name="dueDate" type="date" required></div>
       </div>
       <button class="primary" type="submit">Start chasing</button>
-      <p class="fine">Reminders send automatically — three days before the due date, on the day, then at +3, +7 and +14 days — until paid. No need to keep this page open.</p>
+      <p class="fine">Reminders send automatically: three days before the due date, on the day, then at +3, +7 and +14 days, until paid.</p>
     </form>
   </section>
 
-  <section>
+  <section class="panel glass">
     <h2>Ledger</h2>
     <p class="sub">Every invoice, and exactly where the chase stands.</p>
     <div id="list"></div>
   </section>
 </main>
 
-<footer>
-  <span>Built for Fly Hack-mas. Runs on a Sprite; sends through the AgentMail connector — the key never touches the Sprite.</span>
+<footer class="glass">
+  <span><b>Invoice Chaser</b> · Built for Fly Hack-mas. The agent lives on a Fly Sprite and sends through the AgentMail connector, so the mail key never touches the Sprite.</span>
   <span class="mono">invoice-chaser-carb3.sprites.app</span>
 </footer>
 </div>
@@ -154,20 +217,23 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>'$'+Number(n||0).toLocaleString('en-US',{maximumFractionDigits:2});
 const fmtDate=s=>{const d=new Date(s+'T00:00:00');return isNaN(d)?esc(s):d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})};
-// The Sprite is the agent's home: invoices sync there so reminders send
-// automatically even with this page closed. The Vercel mirror talks to it too.
 const API=(location.hostname.endsWith('sprites.app')||['localhost','127.0.0.1'].includes(location.hostname))?'':'https://invoice-chaser-carb3.sprites.app';
 const TZ=Intl.DateTimeFormat().resolvedOptions().timeZone;
 let session=JSON.parse(localStorage.getItem('chaser-session')||'null');
 let invs=[];
 const invKey=()=> 'chaser-simple:'+(session?session.email:'anon');
 function loadLocal(){
-  invs=JSON.parse(localStorage.getItem(invKey())||'null');
-  if(!invs){const d=o=>new Date(Date.now()+o*864e5).toISOString().slice(0,10);
-    invs=[{id:1,number:'INV-1042',client:'Acme Studio',email:'billing@acme.example',amount:2400,currency:'USD',dueDate:d(-8),status:'open',sentSteps:[-3,0,3]}];save()}
+  invs=JSON.parse(localStorage.getItem(invKey())||'[]')
+    .filter(i=>!String(i.email||'').endsWith('.example')); // old demo rows are gone for good
 }
 function save(){localStorage.setItem(invKey(),JSON.stringify(invs))}
-// Collapse state per invoice; everything starts open.
+// The example is derived, never stored: it shows only while the ledger is
+// empty, and returns if every real invoice is cleared.
+function exampleInvoice(){
+  const d=o=>new Date(Date.now()+o*864e5).toISOString().slice(0,10);
+  return {id:'example',example:true,number:'INV-1042',client:'Acme Studio',email:'billing@acme.example',
+    amount:2400,currency:'USD',dueDate:d(-8),status:'open',sentSteps:[-3,0,3]};
+}
 let collapsed=JSON.parse(localStorage.getItem('chaser-collapsed')||'{}');
 function toggle(id){collapsed[id]=!collapsed[id];localStorage.setItem('chaser-collapsed',JSON.stringify(collapsed));render()}
 function statusOf(i){
@@ -198,49 +264,48 @@ function render(){
     `<div><dt>Outstanding</dt><dd>${money(sum(open))}</dd></div>
      <div class="over"><dt>Overdue</dt><dd>${money(sum(open.filter(i=>daysOverdue(i)>0)))}</dd></div>
      <div><dt>Collected</dt><dd>${money(sum(paid))}</dd></div>`;
-  $('list').innerHTML=invs.map(i=>{const[st,cls]=statusOf(i),open=!collapsed[i.id];return `
-  <article class="inv${open?'':' collapsed'}">
+  const rows=invs.length?invs:[exampleInvoice()];
+  $('list').innerHTML=rows.map(i=>{const[st,cls]=statusOf(i),isOpen=!collapsed[i.id];return `
+  <article class="inv glass${i.example?' example':''}${isOpen?'':' collapsed'}">
+    ${i.example?'<span class="ex-tag">Example</span>':''}
     <div class="inv-head">
       <div class="grow"><div class="client">${esc(i.client)}</div>
       <div class="meta"><span class="mono">${esc(i.number||'')}</span> · ${esc(i.email)} · due ${fmtDate(i.dueDate)}${i.businessName?` · for ${esc(i.businessName)}`:''}</div>
       <span class="status ${cls}">${st}</span></div>
       <div class="amount">${money(i.amount)}</div>
-      <button class="toggle" onclick="toggle(${JSON.stringify(i.id)})" aria-expanded="${open}" aria-label="${open?'Collapse':'Expand'} ${esc(i.client)}">${open?'−':'+'}</button>
+      <button class="toggle" onclick="toggle(${JSON.stringify(i.id)})" aria-expanded="${isOpen}" aria-label="${isOpen?'Collapse':'Expand'} ${esc(i.client)}">${isOpen?'−':'+'}</button>
     </div>
     <div class="inv-body">
     ${rail(i)}
-    <p class="log">${esc(deriveLog(i))}</p>
+    <p class="log">${i.example?'This is what a chase looks like. Add your first invoice and this example disappears.':esc(deriveLog(i))}</p>
     ${i.lastReply?`<p class="log">Client replied: “${esc(String(i.lastReply.text||'').slice(0,180))}”</p>`:''}
-    ${i.status!=='paid'?`<div class="actions">
-      ${isPaused(i)?`<button class="btn" onclick="resume(${JSON.stringify(i.id)})">Resume chase</button>`
-        :`<button class="btn" onclick="chase(${JSON.stringify(i.id)})">Send next reminder now</button>`}
-      <button class="btn pay" onclick="paid(${JSON.stringify(i.id)})">Mark paid — stop</button></div>`:''}
+    ${i.example?'':`<div class="actions">
+      ${i.status!=='paid'?(isPaused(i)?`<button class="btn" onclick="resume(${JSON.stringify(i.id)})">Resume chase</button>`
+        :`<button class="btn" onclick="chase(${JSON.stringify(i.id)})">Send next reminder now</button>`)
+        +`<button class="btn pay" onclick="paid(${JSON.stringify(i.id)})">Mark paid — stop</button>`:''}
+      <button class="btn danger" onclick="removeInv(${JSON.stringify(i.id)})">Delete</button></div>`}
     </div>
-  </article>`}).join('')||'<div class="empty">No invoices yet. Add the first one and the agent will take it from there.</div>';
+  </article>`}).join('');
 }
-const isDemo=i=>String(i.email||'').endsWith('.example');
 async function api(path,body){
   const headers={'Content-Type':'application/json'};
   if(session)headers.Authorization='Bearer '+session.token;
   const r=await fetch(API+path,{method:body?'POST':'GET',headers,body:body?JSON.stringify(body):undefined});
-  if(r.status===401&&session){session=null;localStorage.removeItem('chaser-session');showLogin()}
   const d=await r.json().catch(()=>({}));
+  if(r.status===401&&session&&path!=='/api/auth/password'&&path!=='/api/auth/verify'){
+    session=null;localStorage.removeItem('chaser-session');showLogin();
+  }
   if(!r.ok)throw new Error(d.error||('HTTP '+r.status));
   return d;
 }
-// Push local invoices to the Sprite ledger, then take its word as truth
-// (auto-sent stages, paid state). Demo rows stay local only.
 async function sync(){
   try{
-    const d=await api('/api/invoices/sync',{invoices:invs.filter(i=>!isDemo(i)).map(i=>({timeZone:TZ,...i}))});
-    const demo=invs.filter(isDemo);
-    invs=[...d.invoices,...demo.filter(x=>!d.invoices.some(y=>String(y.id)===String(x.id)))];
-    save();render();
+    const d=await api('/api/invoices/sync',{invoices:invs.map(i=>({timeZone:TZ,...i}))});
+    invs=d.invoices;save();render();
   }catch{/* offline: local ledger still works, syncs next load */}
 }
 async function chase(id){
   const i=invs.find(x=>String(x.id)===String(id));if(!i||i.status==='paid')return;
-  if(isDemo(i)){const s=nextStep(i);if(s&&!i.sentSteps.includes(s.day))i.sentSteps.push(s.day);save();render();return}
   try{const d=await api('/api/invoices/'+encodeURIComponent(id)+'/send',{});
     Object.assign(i,d.invoice);save();render();
     if(d.error)alert('Could not send: '+d.error);
@@ -249,12 +314,18 @@ async function chase(id){
 async function resume(id){
   const i=invs.find(x=>String(x.id)===String(id));if(!i)return;
   i.status='open';delete i.pausedUntil;save();render();
-  if(!isDemo(i))try{const d=await api('/api/invoices/'+encodeURIComponent(id)+'/resume',{});Object.assign(i,d.invoice);save();render()}catch{sync()}
+  try{const d=await api('/api/invoices/'+encodeURIComponent(id)+'/resume',{});Object.assign(i,d.invoice);save();render()}catch{sync()}
 }
 async function paid(id){
   const i=invs.find(x=>String(x.id)===String(id));if(!i)return;
   markPaid(i);save();render();
-  if(!isDemo(i))try{const d=await api('/api/invoices/'+encodeURIComponent(id)+'/paid',{});Object.assign(i,d.invoice);save();render()}catch{sync()}
+  try{const d=await api('/api/invoices/'+encodeURIComponent(id)+'/paid',{});Object.assign(i,d.invoice);save();render()}catch{sync()}
+}
+async function removeInv(id){
+  const i=invs.find(x=>String(x.id)===String(id));if(!i)return;
+  if(!confirm('Delete the '+i.client+' invoice? The chase stops and it leaves your ledger.'))return;
+  invs=invs.filter(x=>x!==i);save();render();
+  try{await api('/api/invoices/'+encodeURIComponent(id)+'/delete',{})}catch{sync()}
 }
 $('f').onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));
   const inv={id:Date.now(),number:'INV-'+Math.floor(1000+Math.random()*9000),...d,amount:Number(d.amount),currency:'USD',status:'open',sentSteps:[],timeZone:TZ};
@@ -263,34 +334,157 @@ $('f').onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new Form
   $('businessName').value=d.businessName;
   try{const r=await api('/api/invoices',inv);Object.assign(inv,r.invoice);save();render()}
   catch{sync()}};
-function showLogin(){$('login').style.display='';$('appMain').style.display='none';$('logout').style.display='none';$('account').textContent=''}
-function showApp(){
-  $('login').style.display='none';$('appMain').style.display='';$('logout').style.display='';
+
+// --- auth: password first, email code to create/reset, set password once ---
+let authMode='password', codeSent=false, settingPassword=false;
+function setAuthMode(mode){
+  authMode=mode;codeSent=false;settingPassword=false;
+  $('tabPw').classList.toggle('on',mode==='password');
+  $('tabCode').classList.toggle('on',mode==='code');
+  $('pwRow').style.display=mode==='password'?'':'none';
+  $('codeRow').style.display='none';
+  $('setPwRow').style.display='none';
+  $('authTabs').style.display='';
+  $('loginTitle').textContent='Log in';
+  $('loginSub').textContent=mode==='password'
+    ?'Your ledger is private to your account. You stay logged in on this device.'
+    :'We email you a 6-digit code. New here? You will set a password right after.';
+  $('loginBtn').textContent=mode==='password'?'Log in':'Email me a code';
+  $('loginAlt').style.display=mode==='password'?'':'none';
+  $('loginMsg').textContent='';$('loginMsg').className='fine';
+}
+function showLogin(){document.body.classList.remove('authed');
+  $('login').style.display='';$('welcome').style.display='none';
+  $('appMain').style.display='none';$('logout').style.display='none';$('account').textContent='';
+  render();
+}
+function showApp(){document.body.classList.add('authed');
+  $('login').style.display='none';$('welcome').style.display='';
+  $('appMain').style.display='';$('logout').style.display='';
   $('account').textContent=session.email;
+  $('welcomeSub').textContent='Logged in as '+session.email+'. Your ledger is below.';
   const profile=JSON.parse(localStorage.getItem('chaser-profile:'+session.email)||'{}');
   if(profile.businessName)$('businessName').value=profile.businessName;
   loadLocal();render();sync();
 }
 async function logout(){
   try{await api('/api/auth/logout',{})}catch{}
-  session=null;localStorage.removeItem('chaser-session');invs=[];showLogin();
+  session=null;localStorage.removeItem('chaser-session');invs=[];setAuthMode('password');showLogin();
 }
-let codeSent=false;
 $('loginForm').onsubmit=async e=>{e.preventDefault();
-  const email=$('loginEmail').value.trim(),msg=$('loginMsg');
+  const email=$('loginEmail').value.trim(),msg=$('loginMsg'),btn=$('loginBtn');
+  msg.className='fine';btn.disabled=true;
   try{
+    if(settingPassword){
+      const pw=$('newPw').value;
+      if(pw.length<8)throw new Error('Password must be at least 8 characters.');
+      if(pw!==$('newPw2').value)throw new Error('Passwords do not match.');
+      await api('/api/auth/set-password',{password:pw});
+      settingPassword=false;showApp();return;
+    }
+    if(authMode==='password'){
+      const d=await api('/api/auth/password',{email,password:$('loginPw').value});
+      session={token:d.token,email:d.email};
+      localStorage.setItem('chaser-session',JSON.stringify(session));
+      showApp();return;
+    }
     if(!codeSent){
       await api('/api/auth/request',{email});
-      codeSent=true;$('codeRow').style.display='';$('loginBtn').textContent='Log in';
+      codeSent=true;$('codeRow').style.display='';btn.textContent='Verify code';
       msg.textContent='Code sent to '+email+'. Check your inbox (and spam).';$('loginCode').focus();
     }else{
       const d=await api('/api/auth/verify',{email,code:$('loginCode').value.trim()});
       session={token:d.token,email:d.email};
       localStorage.setItem('chaser-session',JSON.stringify(session));
-      codeSent=false;showApp();
+      codeSent=false;
+      if(!d.hasPassword){
+        // First time: set a password now so reloads never need a code again.
+        settingPassword=true;
+        $('authTabs').style.display='none';$('codeRow').style.display='none';
+        $('loginEmail').disabled=true;$('setPwRow').style.display='';
+        $('loginTitle').textContent='Set your password';
+        $('loginSub').textContent='One last step. Next time you log in with this password, no code needed.';
+        btn.textContent='Save password and open my ledger';
+        msg.textContent='';$('newPw').focus();
+      }else showApp();
     }
-  }catch(err){msg.textContent=err.message}
+  }catch(err){
+    msg.className='fine err';msg.textContent=err.message;
+    if(/no password set/.test(err.message))setAuthMode('code'),$('loginEmail').value=email,
+      $('loginMsg').textContent='No password for this email yet. Get a code and set one.';
+  }finally{btn.disabled=false}
 };
-if(session){api('/api/auth/me').then(()=>showApp()).catch(()=>showLogin())}else showLogin();
-setInterval(()=>{if(session)sync()},60000); // reflect automatic sends/replies while open
-</script></body></html>
+// Persistent session: if we have one, show the app immediately (no code on
+// reload), then confirm it with the server in the background.
+if(session){showApp();api('/api/auth/me').catch(()=>{})}else{setAuthMode('password');showLogin()}
+setInterval(()=>{if(session)sync()},60000);
+</script>
+<script type="module">
+// Three.js backdrop: ledger threads converging on the agent, with reminder
+// pulses travelling along them. Lazy, capped, pauses offscreen/hidden.
+try{
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    const THREE=await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
+    const canvas=document.getElementById('scene');
+    const renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});
+    renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+    const scene=new THREE.Scene();
+    scene.fog=new THREE.Fog(0x050d0a,14,30);
+    const camera=new THREE.PerspectiveCamera(42,1,.1,60);
+    camera.position.set(0,1.6,13);
+    const target=new THREE.Vector3(4.6,.4,0);
+    const curves=[],pulses=[];
+    const lineMat=new THREE.LineBasicMaterial({color:0x9fd8b8,transparent:true,opacity:.16});
+    for(let i=0;i<26;i++){
+      const a=(i/26)*Math.PI*2, r=6.5+Math.sin(i*7.3)*2.2;
+      const from=new THREE.Vector3(Math.cos(a)*r,Math.sin(a)*r*.62,-2-Math.abs(Math.sin(i*3.1))*4);
+      const mid=from.clone().lerp(target,.55);mid.y+=Math.sin(i*5.7)*1.4;
+      const curve=new THREE.QuadraticBezierCurve3(from,mid,target);
+      curves.push(curve);
+      scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(curve.getPoints(48)),lineMat));
+    }
+    // Agent core: a small matte knot of glass-green rings.
+    const core=new THREE.Group();
+    const ringMat=new THREE.MeshBasicMaterial({color:0x57d99a,transparent:true,opacity:.5,wireframe:true});
+    core.add(new THREE.Mesh(new THREE.IcosahedronGeometry(.85,1),ringMat));
+    core.add(new THREE.Mesh(new THREE.TorusGeometry(1.25,.015,8,72),
+      new THREE.MeshBasicMaterial({color:0xe8b15a,transparent:true,opacity:.55})));
+    core.position.copy(target);scene.add(core);
+    const pulseGeo=new THREE.SphereGeometry(.055,10,10);
+    const pulseMat=new THREE.MeshBasicMaterial({color:0xbff0d4});
+    for(let i=0;i<42;i++){
+      const m=new THREE.Mesh(pulseGeo,pulseMat);
+      pulses.push({m,curve:curves[i%curves.length],t:Math.random(),speed:.05+Math.random()*.09});
+      scene.add(m);
+    }
+    // Faint ledger grid floor.
+    const grid=new THREE.GridHelper(40,40,0x1d4a35,0x10281d);
+    grid.position.y=-4.6;grid.material.transparent=true;grid.material.opacity=.35;
+    scene.add(grid);
+    let mx=0,my=0;
+    addEventListener('pointermove',e=>{mx=e.clientX/innerWidth-.5;my=e.clientY/innerHeight-.5},{passive:true});
+    const resize=()=>{renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;
+      target.x=innerWidth<860?0:4.6;core.position.copy(target);camera.updateProjectionMatrix()};
+    resize();addEventListener('resize',resize);
+    let running=true,raf=0;const clock=new THREE.Clock();
+    const tick=()=>{
+      if(!running)return;
+      raf=requestAnimationFrame(tick);
+      const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;
+      core.rotation.y=t*.25;core.rotation.x=Math.sin(t*.4)*.25;
+      core.children[1].rotation.x=t*.5;core.children[1].rotation.y=t*.3;
+      for(const p of pulses){p.t=(p.t+dt*p.speed)%1;p.m.position.copy(p.curve.getPoint(p.t));
+        const s=.6+Math.sin(p.t*Math.PI)*.9;p.m.scale.setScalar(s)}
+      camera.position.x+=(mx*1.6-camera.position.x)*.04;
+      camera.position.y+=(1.6-my*1.1-camera.position.y)*.04;
+      camera.lookAt(0,.2,0);
+      renderer.render(scene,camera);
+    };
+    tick();
+    document.addEventListener('visibilitychange',()=>{
+      running=!document.hidden;cancelAnimationFrame(raf);if(running){clock.getDelta();tick()}
+    });
+  }
+}catch(e){/* no WebGL / CDN blocked: gradient backdrop carries the page */}
+</script>
+</body></html>
