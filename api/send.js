@@ -16,6 +16,7 @@ function discoverGateway() {
   });
 }
 let inboxCache = {};
+let displayNameCache = {};
 async function getJson(url, headers) {
   try {
     const r = await fetch(url, { headers });
@@ -44,10 +45,33 @@ async function inboxId(base, headers) {
   if (inbox) inboxCache[base] = inbox;
   return inbox;
 }
+const escHtml = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function htmlFor(body) {
+  return '<!doctype html><html><body style="font-family:Arial,sans-serif;font-size:16px;line-height:1.5;color:#222">' +
+    String(body || '').split(/\n{2,}/).map(p => `<p>${escHtml(p).replace(/\n/g, '<br>')}</p>`).join('') +
+    '</body></html>';
+}
+// AgentMail controls the From display name on the inbox, not per message.
+// Best effort: update it to the business name before sending. Inbox-scoped
+// keys may be refused (403); the subject, body and Reply-To still identify
+// the business, so a refusal never blocks the reminder.
+async function setDisplayName(base, headers, inbox, displayName) {
+  const name = String(displayName || '').trim().slice(0, 120);
+  if (!name) return false;
+  const key = `${base}|${inbox}`;
+  if (displayNameCache[key] === name) return true;
+  try {
+    const r = await fetch(`${base}/v0/inboxes/${encodeURIComponent(inbox)}`, {
+      method: 'PATCH', headers, body: JSON.stringify({ display_name: name }),
+    });
+    if (r.ok) displayNameCache[key] = name;
+    return r.ok;
+  } catch { return false; }
+}
 // Programmatic send used by the scheduler and manual-send endpoint.
 // ok=true only when AgentMail accepted the message; simulated mode (no
 // connector/key) is ok=false so stages are never falsely marked sent.
-async function sendEmail({ to, subject, body }) {
+async function sendEmail({ to, subject, body, replyTo, displayName, businessName }) {
   const gateway = await discoverGateway();
   const key = process.env.AGENTMAIL_API_KEY;
   if (!gateway && !key) return { ok: false, mode: 'simulated', to, subject, error: 'AgentMail connector not connected' };
@@ -56,20 +80,25 @@ async function sendEmail({ to, subject, body }) {
   try {
     const inbox = await inboxId(base, headers);
     if (!inbox) return { ok: false, mode: 'live', error: 'no AgentMail inbox available' };
-    const r = await fetch(`${base}/v0/inboxes/${encodeURIComponent(inbox)}/messages/send`, { method: 'POST', headers, body: JSON.stringify({ to: [to], subject, text: body }) });
+    const displayNameSet = await setDisplayName(base, headers, inbox, displayName || businessName);
+    const payload = { to: [to], subject, text: body, html: htmlFor(body) };
+    if (replyTo) payload.reply_to = [replyTo];
+    const r = await fetch(`${base}/v0/inboxes/${encodeURIComponent(inbox)}/messages/send`, { method: 'POST', headers, body: JSON.stringify(payload) });
     const text = await r.text().catch(() => '');
-    return { ok: r.ok, mode: gateway ? 'live-connector' : 'live', from: inbox, status: r.status, body: text.slice(0, 500), ...(r.ok ? {} : { error: 'AgentMail HTTP ' + r.status }) };
+    return { ok: r.ok, mode: gateway ? 'live-connector' : 'live', from: inbox, display_name: displayName || businessName || null, display_name_set: displayNameSet, reply_to: replyTo || null, status: r.status, body: text.slice(0, 500), ...(r.ok ? {} : { error: 'AgentMail HTTP ' + r.status }) };
   } catch (e) { return { ok: false, mode: 'live', error: String(e.message || e) }; }
 }
 module.exports = async (req, res) => {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
-  const { to, subject, body } = req.body || {};
+  const { to, subject, body, replyTo, reply_to, displayName, businessName } = req.body || {};
   if (!to || !subject) return res.status(400).json({ error: 'to+subject required' });
-  const r = await sendEmail({ to, subject, body });
+  const r = await sendEmail({ to, subject, body, replyTo: replyTo || reply_to, displayName, businessName });
   if (r.mode === 'simulated') return res.json({ ...r, note: 'AgentMail connector not connected yet; connect it in Fly dashboard (Connectors > AgentMail, grant invoice-chaser) for live send' });
   res.status(r.ok ? 200 : 502).json(r);
 };
 module.exports.sendEmail = sendEmail;
 module.exports.discoverGateway = discoverGateway;
 module.exports.inboxId = inboxId;
-module.exports._clearInboxCache = () => { inboxCache = {}; };
+module.exports._clearInboxCache = () => { inboxCache = {}; displayNameCache = {}; };
+module.exports.htmlFor = htmlFor;
+module.exports.setDisplayName = setDisplayName;

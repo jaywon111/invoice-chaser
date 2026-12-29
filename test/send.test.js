@@ -48,3 +48,23 @@ test('env override wins without any fetch', async () => {
   assert.equal(await send.inboxId('https://api.test', {}), 'env@agentmail.to');
   delete process.env.AGENTMAIL_INBOX_ID;
 });
+
+test('send payload includes reply_to, text+html, and sets inbox display name', async () => {
+  process.env.AGENTMAIL_GATEWAY_URL = 'https://api.test';
+  const seen = [];
+  global.fetch = async (url, opts = {}) => {
+    seen.push({ url, method: opts.method || 'GET', body: opts.body ? JSON.parse(opts.body) : null });
+    const body = url.endsWith('/v0/inboxes') ? { inboxes: [{ inbox_id: 'agent@agentmail.to' }] } : { ok: true };
+    return { ok: true, status: 200, json: async () => body, text: async () => JSON.stringify(body) };
+  };
+  const r = await send.sendEmail({ to: 'client@example.com', subject: 'Invoice INV-1 from Jay Studio', body: 'Hello <client>,\n\nKind regards,\nJay Studio', replyTo: 'Jay Studio <jay@example.com>', displayName: 'Jay Studio' });
+  assert.equal(r.ok, true);
+  assert.equal(r.display_name_set, true);
+  const patch = seen.find(x => x.method === 'PATCH');
+  assert.deepEqual(patch.body, { display_name: 'Jay Studio' });
+  const post = seen.find(x => x.url.endsWith('/messages/send'));
+  assert.deepEqual(post.body.reply_to, ['Jay Studio <jay@example.com>']);
+  assert.match(post.body.text, /Jay Studio/);
+  assert.match(post.body.html, /Hello &lt;client&gt;/);
+  delete process.env.AGENTMAIL_GATEWAY_URL;
+});

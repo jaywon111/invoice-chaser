@@ -102,6 +102,11 @@ footer{border-top:1px solid var(--line);margin-top:48px;padding-top:18px;display
     <h2>New invoice</h2>
     <p class="sub">The agent takes it from here.</p>
     <form id="f">
+      <label for="businessName">Your business / name</label>
+      <input id="businessName" name="businessName" required placeholder="Jay Studio" autocomplete="organization">
+      <label for="replyToEmail">Your reply-to email</label>
+      <input id="replyToEmail" name="replyToEmail" type="email" required placeholder="you@yourbusiness.com" autocomplete="email">
+      <p class="fine" style="margin:-6px 0 18px">Saved on this device. Clients see your business name in the subject and signature, and replies go to this email.</p>
       <label for="client">Client</label>
       <input id="client" name="client" required placeholder="Nova Studio" autocomplete="organization">
       <label for="email">Client email</label>
@@ -174,7 +179,7 @@ function render(){
   <article class="inv${open?'':' collapsed'}">
     <div class="inv-head">
       <div class="grow"><div class="client">${esc(i.client)}</div>
-      <div class="meta"><span class="mono">${esc(i.number||'')}</span> · ${esc(i.email)} · due ${fmtDate(i.dueDate)}</div>
+      <div class="meta"><span class="mono">${esc(i.number||'')}</span> · ${esc(i.email)} · due ${fmtDate(i.dueDate)}${i.businessName?` · for ${esc(i.businessName)}`:''}</div>
       <span class="status ${cls}">${st}</span></div>
       <div class="amount">${money(i.amount)}</div>
       <button class="toggle" onclick="toggle(${JSON.stringify(i.id)})" aria-expanded="${open}" aria-label="${open?'Collapse':'Expand'} ${esc(i.client)}">${open?'−':'+'}</button>
@@ -220,9 +225,14 @@ async function paid(id){
 }
 $('f').onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));
   const inv={id:Date.now(),number:'INV-'+Math.floor(1000+Math.random()*9000),...d,amount:Number(d.amount),currency:'USD',status:'open',sentSteps:[],timeZone:TZ};
+  localStorage.setItem('chaser-profile',JSON.stringify({businessName:d.businessName,replyToEmail:d.replyToEmail}));
   invs.unshift(inv);save();render();e.target.reset();
+  $('businessName').value=d.businessName;$('replyToEmail').value=d.replyToEmail;
   try{const r=await api('/api/invoices',inv);Object.assign(inv,r.invoice);save();render()}
   catch{sync()}};
+const profile=JSON.parse(localStorage.getItem('chaser-profile')||'{}');
+if(profile.businessName)$('businessName').value=profile.businessName;
+if(profile.replyToEmail)$('replyToEmail').value=profile.replyToEmail;
 render();sync();
 setInterval(sync,60000); // reflect automatic sends while the page is open
 </script></body></html>

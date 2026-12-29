@@ -18,6 +18,8 @@ function cleanInvoice(raw, existing) {
   const str = (v, max) => String(v ?? '').trim().slice(0, max);
   inv.id = raw.id ?? inv.id ?? Date.now();
   inv.number = str(raw.number || inv.number || ('INV-' + Math.floor(1000 + Math.random() * 9000)), 32);
+  inv.businessName = str(raw.businessName ?? raw.from ?? inv.businessName ?? inv.from, 120);
+  inv.replyToEmail = str(raw.replyToEmail ?? inv.replyToEmail, 200);
   inv.client = str(raw.client ?? inv.client, 120);
   inv.email = str(raw.email ?? inv.email, 200);
   inv.amount = Number(raw.amount ?? inv.amount);
@@ -34,7 +36,7 @@ function cleanInvoice(raw, existing) {
   return inv;
 }
 function valid(inv) {
-  return inv.client && EMAIL_RE.test(inv.email) && !inv.email.endsWith('.example') &&
+  return inv.client && EMAIL_RE.test(inv.email) && (!inv.replyToEmail || EMAIL_RE.test(inv.replyToEmail)) && !inv.email.endsWith('.example') &&
     Number.isFinite(inv.amount) && inv.amount > 0 && /^\d{4}-\d{2}-\d{2}$/.test(inv.dueDate);
 }
 const present = inv => ({ ...inv, log: deriveLog(inv) });

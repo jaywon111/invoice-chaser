@@ -10,7 +10,7 @@ test('tick sends due-today stage automatically, skips missed gentle', async () =
   const calls = [], invoices = [{ ...base, sentSteps: [] }];
   const s = await tick(invoices, okSender(calls), at(0));
   assert.equal(calls.length, 1);
-  assert.match(calls[0].subject, /Due today/);
+  assert.match(calls[0].subject, /Invoice INV-1/);
   assert.deepEqual(invoices[0].sentSteps, [0]);
   assert.equal(invoices[0].sentLog[0].auto, true);
   assert.equal(s.sent.length, 1);
@@ -32,7 +32,7 @@ test('late-added invoice gets only the current stage, not a backlog blast', asyn
   const calls = [], invoices = [{ ...base, sentSteps: [] }];
   await tick(invoices, okSender(calls), at(20));
   assert.equal(calls.length, 1);
-  assert.match(calls[0].subject, /Final notice/);
+  assert.match(calls[0].subject, /Invoice INV-1/);
   assert.deepEqual(invoices[0].sentSteps, [14]);
 });
 

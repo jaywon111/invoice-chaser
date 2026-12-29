@@ -82,3 +82,13 @@ test('classify', () => {
   assert.equal(classifyReply('Will pay Friday'), 'promise');
   assert.equal(classifyReply('Amount is wrong'), 'dispute');
 });
+
+test('personalized plain email identifies business and reply-to', () => {
+  const e = emailFor({ ...inv(), businessName: 'Jay Studio', replyToEmail: 'jay@example.com' }, { day: 0, tone: 'Due today' });
+  assert.equal(e.subject, 'Invoice INV-1 from Jay Studio');
+  assert.match(e.body, /reminder from Jay Studio/);
+  assert.match(e.body, /Kind regards,\nJay Studio\njay@example\.com/);
+  assert.equal(e.replyTo, 'Jay Studio <jay@example.com>');
+  assert.equal(e.displayName, 'Jay Studio');
+  assert.doesNotMatch(e.subject + e.body, /final notice|pay now|urgent|act now/i);
+});
