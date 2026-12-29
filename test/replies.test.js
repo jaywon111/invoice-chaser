@@ -1,7 +1,7 @@
 const test = require('node:test'), assert = require('node:assert');
 const { processReplies, matchInvoice } = require('../lib/replies');
 const { tick } = require('../lib/scheduler');
-const { classifyReply, dueStep } = require('../lib/chaser');
+const { classifyReply, cleanReplyText, dueStep } = require('../lib/chaser');
 
 const now = new Date(Date.UTC(2026, 11, 29, 12)); // due date
 const base = { id: 1, number: 'INV-8788', client: 'Jay studio', email: 'client@x.com', amount: 1000,
@@ -92,4 +92,28 @@ test('tick polls replies before sending: reply that morning blocks reminder', as
   assert.equal(s.sent.length, 0); // no reminder went out
   assert.equal(calls.length, 1);  // only the owner summary
   assert.equal(calls[0].to, 'owner@x.com');
+});
+
+
+test('renamed sender: own mail from new main address is ignored, old alias too', async () => {
+  const calls = [], invoices = [{ ...base }];
+  const s = await processReplies(invoices, [
+    msg({ message_id: 'new-own', from: 'Neil <invoicer-700@agentmail.to>', labels: [], text: 'Invoice INV-8788 reminder ref:abc123' }),
+    msg({ message_id: 'old-own', from: 'Neil <oluwajuwonlo-8592@agentmail.to>', labels: [], text: 'Invoice INV-8788 reminder' }),
+  ], { sendEmail: sender(calls), now, processed: new Set(), ownAddresses: ['oluwajuwonlo-8592@agentmail.to', 'invoicer-700@agentmail.to'] });
+  assert.equal(s.matched.length, 0);
+  assert.equal(calls.length, 0);
+  assert.equal(invoices[0].status, 'open');
+});
+
+
+test('quoted AgentMail history stripped: only actual new reply shown/classified', async () => {
+  const raw = "I'll make the payment today, how do I get the money sent to you? On Tue, Dec 29, 2026, 07:49 AgentMail <oluwajuwonlo-8592@agentmail.to> wrote:\n> Hello Jay studio,\n> This is a reminder. Please arrange payment.\n> Reference: ref:abc123";
+  assert.equal(cleanReplyText(raw), "I'll make the payment today, how do I get the money sent to you?");
+  const calls = [], invoices = [{ ...base }];
+  await processReplies(invoices, [msg({ text: raw })],
+    { sendEmail: sender(calls), now, processed: new Set(), ownAddress: 'agent@agentmail.to' });
+  assert.equal(invoices[0].status, 'question');
+  assert.equal(invoices[0].lastReply.text, "I'll make the payment today, how do I get the money sent to you?");
+  assert.doesNotMatch(calls[0].body, /AgentMail <|Hello Jay studio|Reference: ref:/);
 });

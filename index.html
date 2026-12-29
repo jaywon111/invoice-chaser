@@ -314,7 +314,7 @@ function render(){
     <div class="inv-body">
     ${rail(i)}
     <p class="log">${i.example?'This is what a chase looks like. Add your first invoice and this example disappears.':esc(deriveLog(i))}</p>
-    ${i.lastReply?`<p class="log">Client replied: “${esc(String(i.lastReply.text||'').slice(0,180))}”</p>`:''}
+    ${i.lastReply?`<p class="log">Client replied: “${esc(cleanReplyText(i.lastReply.text||'').slice(0,180))}”</p>`:''}
     ${i.example?'':`<div class="actions">
       ${i.status!=='paid'?(isPaused(i)?`<button class="btn" onclick="resume(${JSON.stringify(i.id)})">Resume chase</button>`
         :`<button class="btn" onclick="chase(${JSON.stringify(i.id)})">Send next reminder now</button>`)

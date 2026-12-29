@@ -22,6 +22,8 @@ Email goes through the **AgentMail Sprites connector**. The app discovers the co
 
 Inbox discovery handles inbox-scoped keys: it tries listing inboxes, falls back to `/v0/auth/me` when listing is forbidden, and creates an inbox only if none exists. Until the connector is connected, sends are simulated so the demo never emails anyone by accident.
 
+The preferred public sender is `invoicer-700@agentmail.to` (`AGENTMAIL_PREFERRED_EMAIL` overrides it). AgentMail can change an inbox's main address in place: `inbox_id` stays the original address, the old address becomes a receiving alias, and threads/messages/API keys are kept, so replies to old reminders still arrive. Changing the address requires an organization- or pod-scoped AgentMail key with `inbox_update`; an inbox-scoped message key gets `403`. The app is rename-safe either way: discovery prefers the renamed main address, reply polling keeps using the stable `inbox_id`, and own-mail filtering recognises both old and new addresses. Client replies are cleaned before display/classification, stripping quoted `On ... wrote:` history so only the client's new words show.
+
 ## API
 
 | Endpoint | Purpose |
@@ -42,7 +44,7 @@ Inbox discovery handles inbox-scoped keys: it tries listing inboxes, falls back 
 
 ```bash
 npm start   # port 8080, override with PORT
-npm test    # 32 tests
+npm test    # 37 tests
 ```
 
 For a live send outside a Sprite, set `AGENTMAIL_API_KEY` and, optionally, `AGENTMAIL_INBOX_ID`.

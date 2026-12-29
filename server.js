@@ -3,7 +3,7 @@ const send = require('./api/send');
 const store = require('./lib/store');
 const scheduler = require('./lib/scheduler');
 const { createAuth, normEmail } = require('./lib/auth');
-const { classifyReply, nextStep, dueStep, deriveLog, emailFor, markPaid, newReplyToken, STEPS } = require('./lib/chaser');
+const { classifyReply, cleanReplyText, nextStep, dueStep, deriveLog, emailFor, markPaid, newReplyToken, STEPS } = require('./lib/chaser');
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 function cleanInvoice(raw, existing, ownerEmail) {
@@ -41,7 +41,9 @@ function valid(inv) {
   return inv.client && EMAIL_RE.test(inv.email) && !inv.email.endsWith('.example') &&
     Number.isFinite(inv.amount) && inv.amount > 0 && /^\d{4}-\d{2}-\d{2}$/.test(inv.dueDate);
 }
-const present = inv => ({ ...inv, log: deriveLog(inv) });
+const present = inv => ({ ...inv, log: deriveLog(inv),
+  replies: (inv.replies || []).map(r => ({ ...r, text: cleanReplyText(r.text || '') })),
+  lastReply: inv.lastReply ? { ...inv.lastReply, text: cleanReplyText(inv.lastReply.text || '') } : null });
 
 // deps injectable for tests: {sendEmail, listMessages, discoverGateway,
 // load/save/loadMeta/saveMeta/loadAuth/saveAuth, startScheduler}

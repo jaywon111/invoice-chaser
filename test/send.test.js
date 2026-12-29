@@ -14,7 +14,7 @@ function mockFetch(routes) {
   return calls;
 }
 
-test.beforeEach(() => { delete process.env.AGENTMAIL_INBOX_ID; send._clearInboxCache(); });
+test.beforeEach(() => { delete process.env.AGENTMAIL_INBOX_ID; delete process.env.AGENTMAIL_PREFERRED_EMAIL; send._clearInboxCache(); });
 
 test('inbox-scoped key: /v0/inboxes forbidden, falls back to /v0/auth/me inbox_id', async () => {
   const calls = mockFetch({
@@ -85,4 +85,29 @@ test('listMessages polls agent inbox and fetches missing bodies', async () => {
   assert.equal(box.messages[0].preview, 'Paid today');
   assert.equal(box.messages[1].text, 'Will pay Friday');
   delete process.env.AGENTMAIL_GATEWAY_URL;
+});
+
+
+test('renamed inbox: org list prefers invoicer-700 main address, keeps old id/alias', async () => {
+  mockFetch({
+    'GET /v0/inboxes': { inboxes: [
+      { inbox_id: 'other@agentmail.to', email: 'other@agentmail.to', aliases: [] },
+      { inbox_id: 'oluwajuwonlo-8592@agentmail.to', email: 'invoicer-700@agentmail.to', aliases: ['oluwajuwonlo-8592@agentmail.to'] },
+    ] },
+  });
+  const box = await send.inboxInfo('https://api.test', {});
+  assert.equal(box.inbox_id, 'oluwajuwonlo-8592@agentmail.to');
+  assert.equal(box.email, 'invoicer-700@agentmail.to');
+  assert.deepEqual(box.addresses.sort(), ['invoicer-700@agentmail.to', 'oluwajuwonlo-8592@agentmail.to']);
+});
+
+test('org list with multiple unrelated inboxes does not guess or create', async () => {
+  const calls = mockFetch({
+    'GET /v0/inboxes': { inboxes: [
+      { inbox_id: 'a@agentmail.to', email: 'a@agentmail.to' },
+      { inbox_id: 'b@agentmail.to', email: 'b@agentmail.to' },
+    ] },
+  });
+  assert.equal(await send.inboxId('https://api.test', {}), null);
+  assert.equal(calls.length, 1);
 });
