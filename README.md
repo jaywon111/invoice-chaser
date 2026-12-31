@@ -59,3 +59,7 @@ Pinecone/WorkOS setup: connect Pinecone in Fly dashboard (grant `invoice-chaser`
 ## Email identity and deliverability
 
 Reminders use a plain subject (`Invoice INV-1234 from Your Business`), name the business in the first line and signature, and send both plain-text and simple HTML versions. The payload sets **no** `reply_to`: clients reply to the agent's inbox, the agent reads and classifies the reply, pauses the chase where appropriate, and emails the owner a summary at the address saved with the invoice. Before sending, the app also tries to set the AgentMail inbox `display_name` to the business name; AgentMail controls From display name at inbox level, not per message, and an inbox-scoped key may refuse that update, so the subject/body identification does not depend on it.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
